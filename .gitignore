@@ -1,0 +1,19 @@
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.pyc
+backend/data/
+backend/tests/_test.db
+backend/tests/_files/
+backend/tests/_media/
+backend/.coverage
+frontend/test-results/
+frontend/playwright-report/
+test-results/
+.playwright-cli/
+.impeccable/config.local.json
+.DS_Store
+
+# design paper: shared privately (lists the team's student ids)
+SafeNest_component_design.pdf
