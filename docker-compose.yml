@@ -1,0 +1,60 @@
+# SafeNest System Dashboard (F1) with stubs of its neighbors.
+# To use a teammate's real component, change F2_URL / F3_URL / F4_URL of the dashboard service.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: safenest
+      POSTGRES_USER: safenest
+      POSTGRES_PASSWORD: safenest
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U safenest"], interval: 3s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+
+  # F2 device manager, F3 alert monitor, F4 data management (stubs behind the paper's API contracts)
+  stubs:
+    build: ./backend
+    command: sh -c "python -c 'from stubs.seed import seed_if_empty; seed_if_empty()' && uvicorn stubs.main:app --host 0.0.0.0 --port 9000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://safenest:safenest@postgres:5432/safenest
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      MEDIA_DIR: /data/media
+    ports: ["9000:9000"]   # exposed so the simulator can push events (make scenario)
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # F1 System Dashboard service
+  dashboard:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
+    environment:
+      F2_URL: http://stubs:9000/f2
+      F3_URL: http://stubs:9000/f3
+      F4_URL: http://stubs:9000/f4
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      STORAGE: ${STORAGE:-disk}          # s3 on EC2 (needs S3_BUCKET and an instance role)
+      STORAGE_DIR: /data/files
+      S3_BUCKET: ${S3_BUCKET:-}
+      AUTO_SEED: "0"
+    volumes: [reports:/data/files]
+    ports: ["8000:8000"]
+    depends_on:
+      redis: { condition: service_healthy }
+      stubs: { condition: service_started }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"], interval: 5s, retries: 20 }
+
+  # Web client: React build served by Nginx, which proxies /api and /ws to the dashboard service
+  web:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [dashboard]
+
+volumes:
+  pgdata:
+  reports:
