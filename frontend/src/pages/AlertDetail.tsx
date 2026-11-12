@@ -1,0 +1,81 @@
+// Alert detail (F1.10): read the alert, play the clip or see the snapshot (signed link, 5 minutes),
+// acknowledge / resolve / false alarm per Decision Table 3, and jump to the room on the floor map.
+import { Link, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { motion } from "motion/react";
+import { toast } from "sonner";
+import { ArrowLeft, Ban, Check, CheckCheck, LayoutGrid, Share2 } from "lucide-react";
+import { ApiClient, ApiError } from "@/api/ApiClient";
+import { alertAction, useAlert } from "@/hooks/api";
+import { ALERT_STATUS_WORD, fmtTime, labelOf, timeAgo } from "@/lib/status";
+import { Button, Card, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { SeverityBadge } from "@/components/status/StatusShape";
+import { Page } from "@/components/motion";
+import { ErrorState } from "@/pages/Forbidden";
+
+export default function AlertDetailPage() {
+  const { alertId } = useParams();
+  const qc = useQueryClient();
+  const { data: a, error, isLoading } = useAlert(alertId);
+  if (error) return <ErrorState error={error} />;
+  if (isLoading || !a) return <Skeleton className="h-96" />;
+  const act = async (action: "acknowledge" | "resolve" | "false_alarm") => {
+    try {
+      await alertAction(a.alertId, action);
+      toast.success(action === "false_alarm" ? "Marked as false alarm" : action === "acknowledge" ? "Acknowledged" : "Resolved");
+      qc.invalidateQueries({ queryKey: ["alert", alertId] });
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : "Could not update"); }
+  };
+  return (
+    <Page>
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-3">{labelOf(a.type)} <SeverityBadge severity={a.severity} /></span>}
+        subtitle={<>{a.houseName} · {a.room} · {fmtTime(a.time)} ({timeAgo(a.time)})</>}
+        actions={<Button asChild variant="secondary"><Link to="/alerts"><ArrowLeft size={16} />All alerts</Link></Button>} />
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardHeader title="What happened" subtitle={`Alert ${a.alertId} · detected with ${Math.round((a.confidence ?? 0) * 100)}% confidence`} />
+          <div className="space-y-4 px-5 pb-5">
+            <dl className="grid grid-cols-2 gap-3 text-[15px]">
+              <div><dt className="text-sm text-muted">Status</dt><dd className="font-medium text-ink">{ALERT_STATUS_WORD[a.status]}</dd></div>
+              <div><dt className="text-sm text-muted">Home</dt><dd className="font-medium text-ink">{a.houseName} ({a.houseId})</dd></div>
+              <div><dt className="text-sm text-muted">Room</dt><dd className="font-medium text-ink">{a.room}</dd></div>
+              <div><dt className="text-sm text-muted">Address</dt><dd className="font-medium text-ink">{a.address}</dd></div>
+            </dl>
+            {a.clipUrl && <div><p className="mb-2 text-sm font-medium text-ink">Audio clip</p><audio controls src={a.clipUrl} className="w-full" preload="none">Your browser cannot play this clip.</audio>
+              <p className="mt-1 text-xs text-muted">The link is valid for 5 minutes. Reload the page for a new one.</p></div>}
+            {a.snapshotUrl && <div><p className="mb-2 text-sm font-medium text-ink">Snapshot</p><img src={a.snapshotUrl} alt={`Camera snapshot for ${labelOf(a.type)} in ${a.room}`} className="w-full rounded-lg border border-hairline" /></div>}
+            <div className="flex flex-wrap gap-2 pt-2">
+              {a.allowed?.acknowledge && <Button size="lg" onClick={() => act("acknowledge")}><Check size={18} />Acknowledge</Button>}
+              {a.allowed?.resolve && <Button size="lg" variant={a.allowed.acknowledge ? "secondary" : "primary"} onClick={() => act("resolve")}><CheckCheck size={18} />Resolve</Button>}
+              {a.allowed?.false_alarm && <Button size="lg" variant="ghost" onClick={() => act("false_alarm")}><Ban size={18} />Mark false alarm</Button>}
+              <Button size="lg" variant="secondary" asChild><Link to={`/houses/${a.houseId}/floor`}><LayoutGrid size={18} />Show on floor map</Link></Button>
+              {a.allowed && (a.allowed.acknowledge || a.allowed.resolve || a.status === "resolved" || a.status === "false_alarm") && (
+                <Button size="lg" variant="ghost" onClick={async () => {
+                  try {
+                    const r = await ApiClient.post<{ url: string }>(`/alerts/${a.alertId}/link`);
+                    const url = location.origin + r.url;
+                    try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
+                    toast.success("Read-only link copied", { description: "Valid for 24 hours. Shows only this alert." });
+                  } catch (e) { toast.error(e instanceof ApiError ? e.message : "Could not create a link"); }
+                }}><Share2 size={18} />Share read-only link</Button>
+              )}
+            </div>
+            {!a.allowed?.acknowledge && !a.allowed?.resolve && !a.allowed?.false_alarm && <p className="text-sm text-muted">No actions are open for your role on this alert.</p>}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Timeline" />
+          <ol className="relative mx-5 mb-5 border-l border-hairline-strong pl-5">
+            {(a.timeline ?? []).map((t, i) => (
+              <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }} className="mb-4 last:mb-0">
+                <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-ink" />
+                <p className="font-medium text-ink">{labelOf(t.event)}</p><p className="text-sm text-muted">{fmtTime(t.ts)} · by {t.by}</p>
+              </motion.li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+    </Page>
+  );
+}
