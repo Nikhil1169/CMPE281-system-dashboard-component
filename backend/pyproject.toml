@@ -1,0 +1,30 @@
+[project]
+name = "safenest-dashboard"
+version = "1.0.0"
+description = "SafeNest System Dashboard (F1) service, neighbor stubs and simulator"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn[standard]==0.32.1",
+  "pydantic==2.10.3",
+  "httpx==0.28.1",
+  "redis==5.2.1",
+  "fakeredis==2.26.2",
+  "sqlalchemy==2.0.36",
+  "psycopg[binary]==3.2.3",
+  "pyjwt==2.10.1",
+  "bcrypt==4.2.1",
+  "reportlab==4.2.5",
+  "boto3==1.35.81",
+]
+
+[dependency-groups]
+dev = ["pytest==8.3.4", "pytest-asyncio==0.24.0", "pytest-cov==6.0.0"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.uv]
+package = false
