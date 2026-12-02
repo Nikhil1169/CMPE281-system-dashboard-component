@@ -96,6 +96,9 @@ def test_f3_fields_are_named_as_in_the_dashboard_paper():
                   "history": [{"ts": "t0", "action": "create", "actor": "system"}]})
     assert b["timeline"] == [{"ts": "t0", "event": "detected", "by": "llama3.2:3b"}]   # F3 logs its own create
     assert a["createdAt"] == a["time"]                         # F3's own names stay too
+    # an alert without a clip (seeded history, device alerts): F3 sends clipUrl null
+    c = f3_alert({"alertId": "A-3", "status": "resolved", "createdAt": "t0", "clipUrl": None})
+    assert c["clipUrl"] is None
 
 
 def test_several_statuses_and_a_room_are_filtered_by_the_dashboard(client, owner):

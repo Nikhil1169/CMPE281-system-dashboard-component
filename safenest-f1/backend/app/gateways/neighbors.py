@@ -65,7 +65,7 @@ def f3_alert(a: dict) -> dict:
         if not any(h["action"] == "create" for h in a["history"]):
             steps.insert(0, {"ts": a["time"], "event": "detected", "by": by_ai})
         a["timeline"] = steps
-    if a.get("clipUrl", "").startswith("/alerts/"):      # F3's signed clip link -> through the dashboard (P15)
+    if (a.get("clipUrl") or "").startswith("/alerts/"):      # F3's signed clip link -> through the dashboard (P15)
         a["clipUrl"] = "/api/v1" + a["clipUrl"]
     return a
 
