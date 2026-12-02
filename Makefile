@@ -36,7 +36,8 @@ seed:
 	docker compose exec -T stubs python -m stubs.seed --reset
 	docker compose exec -T redis redis-cli -n 0 FLUSHDB
 	docker compose exec -T f3 python -c "from app.seed import reset_and_seed; reset_and_seed()"
-	docker compose exec -T f4 sh -c "sed 's#@localhost:5432#@postgres:5432#' > /tmp/seed.py && python /tmp/seed.py >/dev/null" < safenest-f4/scripts/seed.py
+	docker compose exec -T postgres psql -U safenest -d safenest -q -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/002_platform.sql 2>&1 | grep -v NOTICE || true
+	docker compose exec -T f4 python -m app.platform_seed /seed/platform_seed.json
 	docker compose restart dashboard f3
 	@for i in $$(seq 1 30); do curl -sf http://localhost:8000/api/v1/health >/dev/null && break; sleep 1; done
 

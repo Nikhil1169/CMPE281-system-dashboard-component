@@ -1,8 +1,8 @@
 # SafeNest platform: F1 System Dashboard + F3 Alert Monitor + F4 Data Management in one stack.
 # F2 (device manager) is not shared yet; F1's stub stands in for it behind F2_URL.
 # Ports follow paper Table 52 where the services allow it: alert service 8003, data service 8004.
-# The dashboard talks to the real alert monitor (F3_URL). F2 and F4 are still F1's stubs until M3 (F4) and until
-# the device manager is shared (F2). The real F4 runs next to it on :8004.
+# The dashboard talks to the real alert monitor (F3_URL) and data service (F4_URL). F2 is still F1's stub until the
+# device manager is shared; the stubs service also writes the shared platform seed (make seed).
 # One JWT_SECRET for the platform: the dashboard signs short-lived service tokens with it (aud f3 / f4).
 services:
   # ---------- shared ----------
@@ -34,7 +34,9 @@ services:
       PG_DSN: postgresql://safenest_app:safenest_app@postgres:5432/safenest   # non-superuser, so RLS applies
       MONGO_URI: mongodb://mongo:27017
       REDIS_URL: redis://redis:6379/1      # db 1: make seed flushes F1's db 0 only
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}   # accepts the dashboard's service tokens (aud f4)
+      SEED_PG_DSN: postgresql://safenest:safenest@postgres:5432/safenest   # platform seed only (migration role)
+    volumes: ["seed:/seed:ro"]
     ports: ["8004:8004"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -91,7 +93,7 @@ services:
     environment:
       F2_URL: http://stubs:9000/f2
       F3_URL: http://f3:8000                 # real alert monitor (stub: http://stubs:9000/f3)
-      F4_URL: http://stubs:9000/f4
+      F4_URL: http://f4:8004/api/v1          # real data service (stub: http://stubs:9000/f4)
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       STORAGE: ${STORAGE:-disk}          # s3 on EC2 (needs S3_BUCKET and an instance role)
@@ -104,6 +106,7 @@ services:
       redis: { condition: service_healthy }
       stubs: { condition: service_started }
       f3: { condition: service_started }
+      f4: { condition: service_started }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"], interval: 5s, retries: 20 }
 
   # Web client: React build served by Nginx, which proxies /api and /ws to the dashboard service

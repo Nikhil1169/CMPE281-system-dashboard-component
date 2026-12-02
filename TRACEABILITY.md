@@ -44,7 +44,7 @@ Client: `CityMapPage`, `FloorMapPage`, `HouseSheetPage`, `RoomProfilePanel` (pag
 
 | Item | Paper | Implementation | Why |
 |---|---|---|---|
-| Chart rollups | MongoDB `stats_rollups` (3.8.3) | PostgreSQL table `stats_rollups` in the **F4 stub**, same document shape (Fig. 23) in a JSON column | Agreed with the team lead; response shape is identical, so the real F4 can replace the stub with no dashboard change |
+| Chart rollups | MongoDB `stats_rollups` (3.8.3) | Real F4: MongoDB `stats_rollups`, as the paper says (`safenest-f4/service/app/routers/rollups.py`). The F4 stub (`make dev`, F1 tests) keeps them in a PostgreSQL table with the same document shape | The stub had no MongoDB |
 | Report/clip files | S3 signed URLs, 300 s | `STORAGE=disk` HMAC-signed links valid 300 s (`app/infra/storage.py`); `STORAGE=s3` gives real S3 presigned URLs | Local runs without AWS |
 | Batch reads | Algorithm 2 calls `F2.states(ids)`, `F3.openAlerts(ids)` | F2 stub `GET /devices/state?houseIds=`; F3 **L5** `GET /alerts/open?houseIds=` (paper Table 38) | The paper's algorithm needs a batch read; Table 12 lists only per-house calls |
 | Alert / device APIs in the browser | Pages use "F3 alert APIs", "F2 device APIs" (Table 26) | Passed through F1 at `/api/v1/alerts…`, `/api/v1/houses/{id}/devices…`, `/api/v1/devices/{id}…` with the access checks | Browser never calls a neighbor directly (Fig. 5 layering) |
@@ -75,3 +75,22 @@ Tests: `B:contract/test_f3_integration.py` (F1 side), `safenest-f3/tests/test_pl
 | F3 storage | Table 40: F3 persists through F4 (P10, P24, P25) | F3 keeps its own SQLite. New alerts are therefore not in the F4 stub's event store, so charts older than the live window come from the seeded history | Kept for now (user decision); P24 exists in the real F4 for a later step |
 | Care-center link | F3 L2 "link" role | F1's `/a/:token` page is unchanged; F3's escalation link still points at F3's own page | Wiring F3's link into F1's page is planned with the F3 screens (M4) |
 | F3 scenario buttons | — | F3's own Operations scenarios use its demo device `D-210`, which does not exist with the platform seed | To be fixed when F3's Operations screen is rebuilt (M4) |
+
+## Integration with the real data service (F4, `safenest-f4/`)
+
+The dashboard calls the real F4 (`F4_URL=http://f4:8004/api/v1`). Krishna's service had P2/P3 (read, create), P7, P10, P16 (read), P17–P19 and P24; the endpoints the dashboard also needs were added to it (committed as Nikhil, user decision). F1's F4 stub is used only by `make dev` and the F1 tests.
+Tests: `safenest-f4/service/tests/test_platform_api.py` (10, live databases), `B:contract/test_f4_integration.py` (5, adapters); live check of every F4-backed dashboard function per role (map 120/24/2 homes, floor map, room profile, contacts, subscriptions, billing, preferences, reports with PDF download, add/edit/close home, system health and audit).
+
+| Item | Paper | Implementation | Why |
+|---|---|---|---|
+| Added endpoints | Table 48 P1, P2 filters, P3 PUT/DELETE, P4, P9, P10 from/to, P12, P14, P16 POST, P23 | `routers/users.py`, `rooms.py`, `contacts.py` (with subscriptions), `billing.py`, `rollups.py`, `reports.py` (jobs and preferences); additions to `houses.py`, `events.py`, `audit.py`; schema `migrations/002_platform.sql` (idempotent; RLS on rooms, contacts, subscriptions) | Table 12 lists them as the dashboard's F4 calls |
+| JSON names | Table 52 notes: JSON APIs use camelCase | The added endpoints use camelCase. F4's original endpoints keep snake_case (`house_id`); new fields on them follow that. F1's gateway renames top-level keys (`camel_keys`, `f4_house`, `f4_event`, `f4_audit`); MongoDB documents (rollups) are never renamed, because their keys can be data (`glass_break`) | Keeps Krishna's existing contract and the paper's for new work |
+| Service token | Table 53: staff or a house list; F4.3 "user token or service token" | F1 sends a 120 s HS256 JWT per call (`aud: f4`) with the user's id, role and houses; F4 accepts the audience (`tenant.py`, tokens without one still pass). Background work (login lookup, map colors, report jobs) uses staff scope as user `0`, because Table 53 has no service role and F4's audit keeps numeric user ids | The paper names no token format |
+| User ids | F1 stub ids `U-77` | F4 keeps numeric ids (`users.user_id`); the seed exports `U-77` as `77`, which the dashboard then uses everywhere | F4's schema (Table 51) |
+| House list of a user | P1 answer `houseIds` | Owners: active houses with `owner_id` = the user; device team: new table `house_assignments`; staff: none (all) | Table 51 has `houses.owner_id` but no assignment table |
+| New home | P2 | The creator's new house joins their token scope at once (in the F4 transaction for its contacts, and in F1 for the default rooms) | RLS would refuse the rooms otherwise |
+| Subscriptions | P9 "400 no emergency contact" | Enforced by F4 on subscribe (and still by F1) | Paper error case |
+| Billing usage | P23 plan, usage, amount, invoices | Usage counts the house's events of the month in `sensor_events` | F4 has no clip store yet |
+| Shared seed | — | `make seed` applies `002_platform.sql`, then `python -m app.platform_seed` loads the dashboard's users (bcrypt hashes), houses, rooms, contacts, subscriptions and device-team assignments into PostgreSQL and the alert history into `sensor_events` | One set of homes for F1, F3, F4 |
+| Audit entries | F4.8: every write | F4 now audits its own writes, and F1 still posts its user-level actions (P16), so some actions appear twice (F1's "house.close" and F4's) | Both components follow their papers |
+| Not changed | P5, P6, P11, P13, P15, P20–P22, P25 | Not added | Not used by the dashboard; they belong to F2/F3 integration |
