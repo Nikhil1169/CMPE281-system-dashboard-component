@@ -1,5 +1,5 @@
 # SafeNest platform (F1 dashboard + F2 device manager + F3 alert monitor + F4 data management): one-command targets.
-.PHONY: help install demo up down seed dev dev-backend dev-frontend test audit test-backend test-frontend test-e2e test-f2 test-f3 test-f4 alert offline scenario simulate logs screenshots
+.PHONY: help install demo up down seed dev dev-backend dev-frontend test audit test-backend test-frontend test-e2e test-f2 test-f3 test-f4 alert offline online scenario simulate logs screenshots
 
 STUBS_URL ?= http://localhost:9000
 # In Docker the simulator sends sound events to the real alert monitor; with make dev (other STUBS_URL) it uses the stub
@@ -16,6 +16,7 @@ help:
 	@echo "make audit      browser audit of every role, page, width and scenario (~6 min, stack up), then reseeds"
 	@echo "make scenario   live demo: a cough, then glass breaks in the Lopez kitchen (H-1042)"
 	@echo "make alert      one emergency alert   make offline   one device goes offline (15 min ago)"
+	@echo "make online     H-1002's offline devices report again"
 	@echo "make simulate   random alerts and device changes, ~6 per minute"
 	@echo "make record     record the live-alert moment to screenshots/video/live-alert.webm"
 
@@ -101,6 +102,9 @@ alert:
 
 offline:
 	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate device --house H-1002 --state offline --minutes-ago 15
+
+online:
+	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate device --house H-1002 --state online
 
 simulate:
 	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate run --rate 6

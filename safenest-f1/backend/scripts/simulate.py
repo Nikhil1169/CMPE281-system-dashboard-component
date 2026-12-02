@@ -3,6 +3,7 @@ monitor (F3) and device manager (F2) would, so the live updates can be shown.
 
   python -m scripts.simulate alert --house H-1042 --room Kitchen --type glass_break   # one alert
   python -m scripts.simulate device --house H-1042 --state offline                    # one device change
+  python -m scripts.simulate device --house H-1002 --state online                     # all its offline devices back
   python -m scripts.simulate run --rate 6                                             # random events, ~6 per minute
   python -m scripts.simulate scenario                                                 # the demo storyline
 
@@ -96,6 +97,12 @@ def alert(c, house, room=None, atype="glass_break"):
 
 
 def device(c, house, state="offline", device_id=None, minutes_ago=0):
+    if state == "online" and not device_id:  # bring back every offline device of the home
+        off = c.get(f2_url(f"/houses/{house}/devices"), params={"status": "offline"},
+                    headers=f2_headers()).json()["items"]
+        if not off:
+            print("no offline devices in", house)
+        return [device(c, house, "online", d["deviceId"]) for d in off][-1:] or None
     devs = c.get(f2_url(f"/houses/{house}/devices"), headers=f2_headers()).json()["items"]
     if not devs:
         print("no devices in", house)
