@@ -54,6 +54,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}   # accepts the dashboard's service tokens
       REDIS_URL: redis://redis:6379/0                      # alert.created / alert.updated on evt:house:{id}
       SEED_FILE: /seed/platform_seed.json                  # the same homes as the dashboard (written by stubs)
+      LINK_URL_TEMPLATE: ${PUBLIC_URL:-http://localhost:8080}/a/f3:{alert_id}:{token}   # care-center link -> dashboard page
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: [f3data:/app/data, "seed:/seed:ro"]
     ports: ["8003:8000"]

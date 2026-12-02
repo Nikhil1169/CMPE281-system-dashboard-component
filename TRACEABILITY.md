@@ -73,8 +73,8 @@ Tests: `B:contract/test_f3_integration.py` (F1 side), `safenest-f3/tests/test_pl
 | Shared seed | — | `make seed` writes F1's homes, rooms, devices, contacts and 30-day alert history to a shared volume; F3 loads it (`SEED_FILE`) and adds the care center as each home's last contact | Both components must know the same homes |
 | Simulator | — | In Docker `make scenario/alert/simulate` send sound events (F3.1) to F3 `/events`; F3's classifier and rules decide the alert. With the real F3 a cough is *safety* (F3 Table 43), so the home turns yellow | The alert monitor owns detection |
 | F3 storage | Table 40: F3 persists through F4 (P10, P24, P25) | F3 keeps its own SQLite. New alerts are therefore not in the F4 stub's event store, so charts older than the live window come from the seeded history | Kept for now (user decision); P24 exists in the real F4 for a later step |
-| Care-center link | F3 L2 "link" role | F1's `/a/:token` page is unchanged; F3's escalation link still points at F3's own page | Wiring F3's link into F1's page is planned with the F3 screens (M4) |
-| F3 scenario buttons | — | F3's own Operations scenarios use its demo device `D-210`, which does not exist with the platform seed | To be fixed when F3's Operations screen is rebuilt (M4) |
+| Care-center link | F3 L2 "link" role (Table 13: may acknowledge) | F3's escalation link now points at F1's page (`LINK_URL_TEMPLATE` → `/a/f3:{alertId}:{token}`); F1 reads the alert with F3's own link token and offers **Acknowledge** (`POST /api/v1/alert-link/{token}/acknowledge`). Family links made by F1 stay read-only | One link page for the remote party |
+| F3 scenario devices | — | In platform mode F3's scenarios use the microphone of the same room of H-1042 (`_sim_device`), since the demo devices D-210/211/212 do not exist | The shared seed has other device ids |
 
 ## Integration with the real data service (F4, `safenest-f4/`)
 
@@ -94,3 +94,19 @@ Tests: `safenest-f4/service/tests/test_platform_api.py` (10, live databases), `B
 | Shared seed | — | `make seed` applies `002_platform.sql`, then `python -m app.platform_seed` loads the dashboard's users (bcrypt hashes), houses, rooms, contacts, subscriptions and device-team assignments into PostgreSQL and the alert history into `sensor_events` | One set of homes for F1, F3, F4 |
 | Audit entries | F4.8: every write | F4 now audits its own writes, and F1 still posts its user-level actions (P16), so some actions appear twice (F1's "house.close" and F4's) | Both components follow their papers |
 | Not changed | P5, P6, P11, P13, P15, P20–P22, P25 | Not added | Not used by the dashboard; they belong to F2/F3 integration |
+
+## Screens of the alert monitor and data service in the one GUI
+
+Rebuilt with the dashboard's components and DESIGN.md (F3 screens committed as Kunal, F4 screens as Nikhil). The browser calls only F1; F1 checks the role (new groups in `app/rules/access_policy.py`) and calls the neighbor with the user's token.
+
+| Screen (menu) | Paper | Roles | Code | Test |
+|---|---|---|---|---|
+| Alert detail: what was heard, AI explanation, escalation countdown, escalate by hand, notification log | F3 L2, L4, L9 | countdown: owner and staff; escalate and notifications: staff (L4/L9 are staff) | `frontend/src/pages/f3/AlertInsights.tsx`; `app/routers/alert_monitor.py` | `B:contract/test_neighbor_screens.py` |
+| AI models (staff) | F3 L10, L11 | staff | `pages/f3/Models.tsx` | same |
+| Daily routine | F3 L8, Table 46 | owner (own homes), staff | `pages/f3/Routine.tsx` | same |
+| Simulator (staff) | F3 operations (the home gateway's stand-in) | staff | `pages/f3/Simulator.tsx` | same |
+| Care-center link | F3 Table 13 "link" | anyone with the link | `pages/AlertLink.tsx`, `app/routers/alert_link.py` | same |
+| Backups (staff) | F4 P18 | staff | `pages/Backups.tsx`, `app/routers/data_admin.py` | same |
+| System health: Databases card | F4 P17 | staff | `pages/SystemHealth.tsx` | live check |
+
+Notes: F3's own house-rules screen is replaced by Settings > Alert rules (M2). F4's restore is a recorded request in this demo (Krishna's service says so); backups are real `pg_dump` / `mongodump` runs. Escalation by hand is a secondary button, so the page keeps one main action (Acknowledge).
