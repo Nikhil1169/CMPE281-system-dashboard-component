@@ -1,5 +1,5 @@
 # SafeNest platform (F1 dashboard + F3 alert monitor + F4 data management): one-command targets.
-.PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e test-f3 test-f4 alert offline scenario simulate logs screenshots
+.PHONY: help install demo up down seed dev dev-backend dev-frontend test audit test-backend test-frontend test-e2e test-f3 test-f4 alert offline scenario simulate logs screenshots
 
 STUBS_URL ?= http://localhost:9000
 # In Docker the simulator sends sound events to the real alert monitor; with make dev (other STUBS_URL) it uses the stub
@@ -11,6 +11,7 @@ help:
 	@echo "make demo       docker compose up (F1 dashboard+web, F3 :8003, F4 :8004, databases) + seed data -> http://localhost:8080"
 	@echo "make dev        no Docker: dashboard with in-process stubs, SQLite, in-memory Redis (:8000) + Vite (:5173)"
 	@echo "make test       F1 pytest + Vitest + Playwright e2e, F3 pytest, F4 pytest (when the stack is up), one summary"
+	@echo "make audit      browser audit of every role, page, width and scenario (~6 min, stack up), then reseeds"
 	@echo "make scenario   live demo: a cough, then glass breaks in the Lopez kitchen (H-1042)"
 	@echo "make alert      one emergency alert   make offline   one device goes offline (15 min ago)"
 	@echo "make simulate   random alerts and device changes, ~6 per minute"
@@ -76,6 +77,13 @@ test-f3:
 
 test-f4:   # needs the Docker stack (make demo)
 	docker compose run --rm --no-deps -T -v "$(CURDIR)/safenest-f4/service:/app" f4 sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt && pytest -v"
+
+# audit: the full UI audit through nginx (real F1 + F3 + F4): all roles at 1440/1280/390 px, light and dark, every
+# scenario. It changes data, so it always reseeds afterwards; it fails if any check fails. Report: test-results/audit/
+audit:   # needs the Docker stack (make demo)
+	@mkdir -p test-results/audit; WEB=$${WEB:-http://localhost:8080} node scripts/audit/platform_audit.mjs; echo $$? > test-results/audit/status
+	@$(MAKE) --no-print-directory seed >/dev/null
+	@echo "audit: data reseeded"; exit $$(cat test-results/audit/status)
 
 # ---------- live demo helpers (STUBS_URL=http://localhost:8000/stubs for make dev) ----------
 scenario:
