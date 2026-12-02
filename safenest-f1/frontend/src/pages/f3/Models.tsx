@@ -48,7 +48,7 @@ function EvalDialog({ m, onClose }: { m: AiModel; onClose: () => void }) {
       </table>
       <p className="mt-2 text-sm text-muted">Precision: when it says this sound, how often it is right. Recall: how many of these sounds it finds.</p>
       <h3 className="mt-5 text-[15px] font-semibold text-ink">Confusion table</h3>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-hairline">
+      <div className="relative mt-2 overflow-x-auto rounded-lg border border-hairline">
         <table className="w-full min-w-[620px] text-sm tabular-nums">
           <caption className="sr-only">Expected label (rows) against the label the model gave (columns)</caption>
           <thead className="bg-surface-2 text-muted">

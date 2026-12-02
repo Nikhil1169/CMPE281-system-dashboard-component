@@ -86,7 +86,7 @@ export default function RoutinePage() {
                   <ResponsiveContainer>
                     <BarChart data={rows} barGap={2} margin={{ top: 22, right: 8, left: -12, bottom: 0 }}>
                       <CartesianGrid vertical={false} stroke="var(--hairline)" />
-                      <XAxis dataKey="hour" interval={2} tick={{ fill: "var(--muted)", fontSize: 13 }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="hour" interval="preserveStartEnd" minTickGap={28} tick={{ fill: "var(--muted)", fontSize: 13 }} axisLine={false} tickLine={false} />
                       <YAxis allowDecimals={false} tick={{ fill: "var(--muted)", fontSize: 13 }} axisLine={false} tickLine={false} />
                       <Tooltip cursor={{ fill: "var(--surface-2)" }} contentStyle={{ background: "var(--surface)", border: "1px solid var(--hairline)", borderRadius: 8, fontSize: 14 }} />
                       <Bar dataKey="Usual" fill="var(--hairline-strong)" radius={[3, 3, 0, 0]} />
