@@ -12,6 +12,10 @@ class F2Gateway(Gateway):
     """Home IoT device manager."""
     name, prefix, health_path = "F2 device manager", "/f2", "/devices/state?houseIds="
 
+    def auth_headers(self) -> dict:
+        """The user (or the dashboard as service) in a short-lived token; F2 checks role and house again."""
+        return {"authorization": f"Bearer {service_token('f2')}"}
+
     async def devices(self, house_id: str) -> list[dict]:
         return (await self.call("GET", f"/houses/{house_id}/devices"))["items"]
 
@@ -32,8 +36,8 @@ class F2Gateway(Gateway):
     async def update_device(self, device_id: str, body: dict) -> dict:
         return await self.call("PUT", f"/devices/{device_id}", json=body)
 
-    async def delete_device(self, device_id: str):
-        return await self.call("DELETE", f"/devices/{device_id}")
+    async def delete_device(self, device_id: str, reason: str | None = None):
+        return await self.call("DELETE", f"/devices/{device_id}", params={"reason": reason} if reason else None)
 
     async def apply_config(self, device_id: str, cfg: dict) -> dict:
         return await self.call("PUT", f"/devices/{device_id}/config", json=cfg)

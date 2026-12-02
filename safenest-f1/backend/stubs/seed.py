@@ -229,7 +229,9 @@ def export_platform_seed(houses, rooms, devices, contacts, alerts, users=(), sub
                            "plan": x["plan"], "status": x["status"], "start": x.get("start"), "end": x.get("end")}
                           for x in subs],
         "devices": [{"deviceId": d["device_id"], "houseId": d["house_id"], "roomId": d["room_id"], "type": d["type"],
-                     "state": d["state"], "lastSeen": d.get("last_seen")} for d in devices],
+                     "state": d["state"], "lastSeen": d.get("last_seen"), "name": d.get("name"),
+                     "signalDbm": d.get("signal_dbm"), "offlineSince": d.get("offline_since"),
+                     "x": d.get("pos_x"), "y": d.get("pos_y"), "firmware": d.get("firmware")} for d in devices],
         "contacts": [{"houseId": c["house_id"], "name": c["name"], "type": c.get("type", "family"),
                       "phone": c.get("phone", ""),
                       "email": c.get("email", ""), "priority": c.get("priority", 9)} for c in contacts],

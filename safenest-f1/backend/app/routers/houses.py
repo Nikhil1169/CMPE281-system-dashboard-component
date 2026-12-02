@@ -266,7 +266,7 @@ async def update_device(device_id: str, body: DeviceUpdate, user: User = Depends
 @router.delete("/devices/{device_id}", status_code=204)
 async def delete_device(device_id: str, reason: str = Query(..., min_length=3), user: User = Depends(current_user)):
     await house_guard(user, "devices", await _device_house(device_id))
-    await gateways().f2.delete_device(device_id)
+    await gateways().f2.delete_device(device_id, reason)
     await gateways().f4.audit(user.id, "device.delete", device_id, reason)
     return Response(status_code=204)
 
