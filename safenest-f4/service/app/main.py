@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .routers import houses, alerts, events, audit, backups, health
-from .routers import users, rooms, contacts, billing, rollups, reports
+from .routers import users, rooms, contacts, billing, rollups, reports, devices
 
 app = FastAPI(
     title="SafeNest Data Management (F4)",
@@ -14,7 +14,7 @@ app.add_middleware(
 )
 
 for r in (houses, alerts, events, audit, backups, health,
-          users, rooms, contacts, billing, rollups, reports):
+          users, rooms, contacts, billing, rollups, reports, devices):
     app.include_router(r.router, prefix="/api/v1")
 
 @app.get("/")

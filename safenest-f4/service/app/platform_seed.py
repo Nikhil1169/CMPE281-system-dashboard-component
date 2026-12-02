@@ -69,8 +69,18 @@ async def load_pg(data: dict) -> dict:
                 "VALUES($1,$2,$3,$4,$5,$6,$7)",
                 [(s["subId"], s["houseId"], s["serviceType"], s["plan"], s["status"], _day(s.get("start")),
                   _day(s.get("end"))) for s in data["subscriptions"]])
+            # devices for the device manager (F2), which keeps its records here (migration 003)
+            await c.executemany(
+                "INSERT INTO devices(device_id,house_id,room_id,type,name,status,signal_dbm,last_seen,offline_since,"
+                "pos_x,pos_y,firmware,serial,model,mqtt_username,config_version,applied_version,apply_state) "
+                "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,1,1,'applied')",
+                [(d["deviceId"], d["houseId"], d["roomId"], d["type"], d.get("name") or d["type"], d["state"],
+                  d.get("signalDbm"), _utc(d.get("lastSeen")), _utc(d.get("offlineSince")), d.get("x"), d.get("y"),
+                  d.get("firmware"), f"SN-{d['deviceId']}", f"SN-{d['type'][:4].title()}-1", d["deviceId"])
+                 for d in data.get("devices", [])])
         return {t: await c.fetchval(f"SELECT count(*) FROM {t}") for t in ("users", "houses", "rooms", "contacts",
-                                                                             "subscriptions", "house_assignments")}
+                                                                             "subscriptions", "house_assignments",
+                                                                             "devices")}
     finally:
         await c.close()
 
