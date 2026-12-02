@@ -1,16 +1,18 @@
 // Alert detail (F1.10): read the alert, play the clip or see the snapshot (signed link, 5 minutes),
 // acknowledge / resolve / false alarm per Decision Table 3, and jump to the room on the floor map.
+import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { ArrowLeft, Ban, Check, CheckCheck, LayoutGrid, Share2 } from "lucide-react";
+import { ArrowLeft, Ban, Check, CheckCheck, Copy, LayoutGrid, Share2 } from "lucide-react";
 import { ApiClient, ApiError } from "@/api/ApiClient";
 import { alertAction, useAlert, useMe } from "@/hooks/api";
 import type { F3AlertFields } from "@/api/f3";
 import { AlertEvidence, AlertResponse } from "@/pages/f3/AlertInsights";
 import { ALERT_STATUS_WORD, fmtTime, labelOf, timeAgo } from "@/lib/status";
-import { Button, Card, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Card, CardHeader, Input, PageHeader, Skeleton } from "@/components/ui";
+import { copyText } from "@/lib/clipboard";
 import { SeverityBadge } from "@/components/status/StatusShape";
 import { Page } from "@/components/motion";
 import { ErrorState } from "@/pages/Forbidden";
@@ -22,6 +24,7 @@ export default function AlertDetailPage() {
   const qc = useQueryClient();
   const { data: a, error, isLoading } = useAlert(alertId);
   const { data: me } = useMe();
+  const [link, setLink] = React.useState<string | null>(null);
   if (error) return <ErrorState error={error} />;
   if (isLoading || !a) return <Skeleton className="h-96" />;
   const act = async (action: "acknowledge" | "resolve" | "false_alarm") => {
@@ -61,12 +64,26 @@ export default function AlertDetailPage() {
                   try {
                     const r = await ApiClient.post<{ url: string }>(`/alerts/${a.alertId}/link`);
                     const url = location.origin + r.url;
-                    try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
-                    toast.success("Read-only link copied", { description: "Valid for 24 hours. Shows only this alert." });
+                    setLink(url);
+                    if (await copyText(url)) toast.success("Read-only link copied", { description: "Valid for 24 hours. Shows only this alert." });
+                    else toast.success("Read-only link ready", { description: "Copy it from the field below the buttons." });
                   } catch (e) { toast.error(e instanceof ApiError ? e.message : "Could not create a link"); }
                 }}><Share2 size={18} />Share read-only link</Button>
               )}
             </div>
+            {link && (
+              <div>
+                <label htmlFor="share-link" className="mb-1.5 block text-sm font-medium text-ink">Read-only link</label>
+                <div className="flex gap-2">
+                  <Input id="share-link" readOnly value={link} className="font-mono text-sm" onFocus={(e) => e.currentTarget.select()} />
+                  <Button variant="secondary" aria-label="Copy the read-only link" onClick={async () => {
+                    if (await copyText(link)) toast.success("Read-only link copied");
+                    else toast.error("Copy was blocked. Select the link and press Ctrl+C or Cmd+C.");
+                  }}><Copy size={16} />Copy</Button>
+                </div>
+                <p className="mt-1 text-sm text-muted">Valid for 24 hours. Shows only this alert, with no login.</p>
+              </div>
+            )}
             {!a.allowed?.acknowledge && !a.allowed?.resolve && !a.allowed?.false_alarm && <p className="text-sm text-muted">No actions are open for your role on this alert.</p>}
           </div>
         </Card>
