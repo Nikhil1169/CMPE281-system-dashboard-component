@@ -175,3 +175,46 @@ def test_missing_seed_file_falls_back_to_the_standalone_demo(monkeypatch):
         assert {h.id for h in db.query(House)} == {"H-1042", "H-2001"}
     finally:
         db.close()
+
+
+# ---------- simulator and care-center link in the platform ----------
+def test_scenarios_use_the_platform_rooms_microphone(tmp_path, monkeypatch):
+    seed = {**PLATFORM_SEED,
+            "rooms": PLATFORM_SEED["rooms"] + [{"roomId": "H-1042-R5", "houseId": "H-1042", "name": "Bathroom"}],
+            "devices": PLATFORM_SEED["devices"] + [
+                {"deviceId": "D-104299", "houseId": "H-1042", "roomId": "H-1042-R5", "type": "water_leak"},
+                {"deviceId": "D-104298", "houseId": "H-1042", "roomId": "H-1042-R5", "type": "microphone"}]}
+    f = tmp_path / "platform_seed.json"
+    f.write_text(json.dumps(seed))
+    monkeypatch.setattr(settings, "seed_file", str(f))
+    monkeypatch.setattr(settings, "jwt_secret", SECRET)
+    reset_and_seed()
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as c:
+        staff = bearer(platform_token(role="staff", houses=[]))
+        glass = c.post("/sim/scenario", params={"name": "glass"}, headers=staff).json()   # D-210 -> Kitchen mic
+        assert glass["label"] == "glass_break" and glass["alertId"]
+        dup = c.post("/sim/duplicate", headers=staff).json()                               # D-212 -> Bathroom mic
+        assert dup["second"]["duplicate"] is True
+        db = SessionLocal()
+        try:
+            from app.models import Event
+            assert db.query(Event).filter(Event.event_id == dup["eventId"]).one().device_id == "D-104298"
+        finally:
+            db.close()
+    monkeypatch.setattr(settings, "seed_file", "")
+    reset_and_seed()
+
+
+def test_care_center_link_points_where_the_platform_says(client, staff, monkeypatch):
+    monkeypatch.setattr(settings, "link_url_template", "http://localhost:8080/a/f3:{alert_id}:{token}")
+    r = client.post("/sim/scenario", params={"name": "glass"}, headers=staff).json()
+    a = client.get(f"/alerts/{r['alertId']}", headers=staff).json()
+    client.post(f"/alerts/{r['alertId']}/escalate", json={"target": "careCenter", "version": a["version"]},
+                headers=staff)
+    links = [n["link"] for n in client.get(f"/alerts/{r['alertId']}/notifications", headers=staff).json() if n["link"]]
+    assert links and links[0].startswith(f"http://localhost:8080/a/f3:{r['alertId']}:")
+    token = links[0].rsplit(":", 1)[1]
+    assert client.get(f"/alerts/{r['alertId']}", params={"link": token}).json()["viewer"] == "link"

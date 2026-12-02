@@ -28,7 +28,7 @@ from app.auth import assert_house_access, get_current_user, get_optional_user, h
 from app.config import ROOT as PROJECT_ROOT, runtime, settings
 from app.database import get_db, init_db
 from app.errors import AppError, app_error_handler, http_error_handler, validation_handler
-from app.models import AiModel, Alert, AlertRule, AuditLog, Contact, Device, Event, House, Notification, User
+from app.models import AiModel, Alert, AlertRule, AuditLog, Contact, Device, Event, House, Notification, Room, User
 from app.pipeline import ESCALATION_TARGETS, alert_dict, alert_link_token, ingest_event, verify_alert_link, verify_clip_token
 from app.rules import Rule, validate_rules_limits
 from app.schemas import (
@@ -412,7 +412,7 @@ def alert_notes(
         }
         # The care center's message carries a link that opens only this alert (PDF 1.4, 4.5).
         if c and c.is_care_center and n.channel in ("sms", "email") and user is not None:
-            item["link"] = f"/link/{alert_id}?t={alert_link_token(alert_id)}"
+            item["link"] = settings.link_url_template.format(alert_id=alert_id, token=alert_link_token(alert_id))
         out.append(item)
     return out
 
@@ -738,6 +738,26 @@ SCENARIOS = {
 }
 
 
+# The demo devices of the standalone seed and the room each one listens to.
+DEMO_DEVICE_ROOMS = {"D-210": "Kitchen", "D-211": "Bedroom", "D-212": "Bathroom"}
+
+
+def _sim_device(db: Session, device_id: str, house_id: str = "H-1042") -> str:
+    """With the platform seed the demo devices do not exist; use the microphone of the same room instead."""
+    if db.query(Device).filter(Device.id == device_id).one_or_none():
+        return device_id
+    room = DEMO_DEVICE_ROOMS.get(device_id)
+    rows = (
+        db.query(Device).join(Room, Device.room_id == Room.id)
+        .filter(Device.house_id == house_id, Room.name == room).all()
+        if room else []
+    )
+    mic = next((d for d in rows if d.type in ("microphone", "audio")), rows[0] if rows else None)
+    if not mic:
+        raise AppError("not_found", f"No device for {device_id} in {house_id}", 404)
+    return mic.id
+
+
 def _sim_ts(db: Session, house_id: str, local_time: str | None) -> str:
     now = datetime.now(timezone.utc)
     if not local_time:
@@ -764,7 +784,7 @@ async def sim_scenario(
     payload = {
         "eventId": f"E-{uuid4().hex[:8]}",
         "houseId": "H-1042",
-        "deviceId": spec["deviceId"],
+        "deviceId": _sim_device(db, spec["deviceId"]),
         "ts": _sim_ts(db, "H-1042", spec.get("localTime")),
         "description": spec["description"],
         "levelDb": spec["levelDb"],
@@ -786,7 +806,7 @@ async def sim_custom(body: CustomEventBody, db: Session = Depends(get_db), user:
     payload = {
         "eventId": body.eventId or f"E-{uuid4().hex[:8]}",
         "houseId": body.houseId,
-        "deviceId": body.deviceId,
+        "deviceId": _sim_device(db, body.deviceId, body.houseId),
         "ts": datetime.now(timezone.utc).isoformat(),
         "description": body.description,
         "levelDb": body.levelDb,
@@ -803,7 +823,7 @@ async def sim_duplicate(db: Session = Depends(get_db), user: User = Depends(get_
     payload = {
         "eventId": f"E-dup-{uuid4().hex[:6]}",
         "houseId": "H-1042",
-        "deviceId": "D-212",
+        "deviceId": _sim_device(db, "D-212"),
         "ts": datetime.now(timezone.utc).isoformat(),
         "description": "Someone screaming loudly in the bathroom",
         "levelDb": 90,
@@ -825,11 +845,12 @@ async def sim_duplicate(db: Session = Depends(get_db), user: User = Depends(get_
 async def sim_coughs(count: int = Query(10, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _require_staff(user)
     last = None
+    device = _sim_device(db, "D-211")
     for _ in range(count):
         payload = {
             "eventId": f"E-{uuid4().hex[:8]}",
             "houseId": "H-1042",
-            "deviceId": "D-211",
+            "deviceId": device,
             "ts": datetime.now(timezone.utc).isoformat(),
             "description": "A dry cough repeated three times",
             "levelDb": 62,

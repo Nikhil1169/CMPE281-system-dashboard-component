@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     jwt_secret: str = ""  # shared secret of the platform service tokens the dashboard (F1) sends
     redis_url: str = ""  # publish alert.created / alert.updated on evt:house:{id} (Table 39)
     seed_file: str = ""  # platform seed (houses, rooms, devices, contacts, alert history) exported by F1
+    # Where the care center's one-alert link points. Standalone: this UI. Platform: the dashboard's /a/ page.
+    link_url_template: str = "/link/{alert_id}?t={token}"
     host: str = "0.0.0.0"
     port: int = 8000
 
