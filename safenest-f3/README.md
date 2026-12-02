@@ -18,9 +18,9 @@ It runs locally with one command: one FastAPI backend, one React UI, one SQLite 
 
 ## 🎬 Demo video
 
-[![SafeNest demo video](docs/screenshots/video-poster.png)](docs/video/safenest-demo-hd.mp4)
+[![SafeNest demo video](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/video-poster.png)](https://github.com/kunal768/safenest-alert-monitor/blob/main/docs/video/safenest-demo-hd.mp4)
 
-- **[safenest-demo-hd.mp4](docs/video/safenest-demo-hd.mp4)**: about 5 minutes, all 9 scenarios + unit tests, narrated with a realistic neural voice (Kokoro, offline).
+- **[safenest-demo-hd.mp4](https://github.com/kunal768/safenest-alert-monitor/blob/main/docs/video/safenest-demo-hd.mp4)**: about 5 minutes, all 9 scenarios + unit tests, narrated with a realistic neural voice (Kokoro, offline).
 
 The video was recorded from the running app: Playwright drives the real UI through every scenario.
 
@@ -30,13 +30,13 @@ The video was recorded from the running app: Playwright drives the real UI throu
 
 | | |
 |---|---|
-| **Alert detail**: severity, AI explanation (model, prompt, latency), clip waveform, response panel, notification timeline<br>![Alert detail](docs/screenshots/02-alert-detail.png) | **Escalation**: no acknowledgement → Carlos → care center, with a one-alert link<br>![Escalation](docs/screenshots/04-escalated-timeline.png) |
-| **Live alert list** with filters, severity and status chips, merge counts<br>![Alerts](docs/screenshots/05-alerts-list.png) | **House alert rules**: thresholds, quiet hours, ack timeouts, channels, service limits<br>![Rules](docs/screenshots/06-house-rules.png) |
-| **AI model management**: active model, live metrics, evaluate, deploy, failed deploy, rollback<br>![AI models](docs/screenshots/07-ai-models.png) | **Model evaluation**: accuracy, confusion table, precision and recall per label<br>![Evaluation](docs/screenshots/07b-model-evaluation.png) |
-| **Operations / Simulator**: one-click scenarios, custom text, LLM outage switch, cloud card, audit log<br>![Operations](docs/screenshots/08-operations.png) | **Patterns**: today vs 14-day baseline, deviation scores<br>![Patterns](docs/screenshots/09-patterns.png) |
-| **Care-center link**: opens only this alert, no login, acknowledge only<br>![Care-center link](docs/screenshots/10-care-center-link.png) | **Escalation countdown** · **Phone layout** · **Login**<br>![Countdown](docs/screenshots/03-alert-detail-countdown.png) |
+| **Alert detail**: severity, AI explanation (model, prompt, latency), clip waveform, response panel, notification timeline<br>![Alert detail](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/02-alert-detail.png) | **Escalation**: no acknowledgement → Carlos → care center, with a one-alert link<br>![Escalation](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/04-escalated-timeline.png) |
+| **Live alert list** with filters, severity and status chips, merge counts<br>![Alerts](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/05-alerts-list.png) | **House alert rules**: thresholds, quiet hours, ack timeouts, channels, service limits<br>![Rules](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/06-house-rules.png) |
+| **AI model management**: active model, live metrics, evaluate, deploy, failed deploy, rollback<br>![AI models](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/07-ai-models.png) | **Model evaluation**: accuracy, confusion table, precision and recall per label<br>![Evaluation](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/07b-model-evaluation.png) |
+| **Operations / Simulator**: one-click scenarios, custom text, LLM outage switch, cloud card, audit log<br>![Operations](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/08-operations.png) | **Patterns**: today vs 14-day baseline, deviation scores<br>![Patterns](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/09-patterns.png) |
+| **Care-center link**: opens only this alert, no login, acknowledge only<br>![Care-center link](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/10-care-center-link.png) | **Escalation countdown** · **Phone layout** · **Login**<br>![Countdown](https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/03-alert-detail-countdown.png) |
 
-<p align="center"><img src="docs/screenshots/11-phone.png" width="260" alt="Phone layout"> &nbsp; <img src="docs/screenshots/01-login.png" width="520" alt="Login"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/11-phone.png" width="260" alt="Phone layout"> &nbsp; <img src="https://raw.githubusercontent.com/kunal768/safenest-alert-monitor/main/docs/screenshots/01-login.png" width="520" alt="Login"></p>
 
 ---
 
