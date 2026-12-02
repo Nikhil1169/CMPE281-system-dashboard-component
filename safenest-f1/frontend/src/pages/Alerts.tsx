@@ -136,7 +136,7 @@ export function AlertList({ items, loading, showHouse }: { items: Alert[]; loadi
                   <span className="block truncate text-sm text-muted">{showHouse ? `${a.houseId} · ` : ""}{a.room ?? a.roomId} · {fmtTime(a.time)} · {timeAgo(a.time)}</span>
                 </Link>
                 <span className="w-28 text-sm text-body">{ALERT_STATUS_WORD[a.status]}</span>
-                <div className="flex justify-end gap-1 sm:w-[420px]">
+                <div className="flex flex-wrap justify-end gap-1 sm:w-[420px] sm:flex-nowrap">
                   {a.allowed?.acknowledge && <Button size="sm" variant="secondary" onClick={() => act(a, "acknowledge")}><Check size={14} />Acknowledge</Button>}
                   {a.allowed?.resolve && <Button size="sm" variant={a.allowed?.acknowledge ? "ghost" : "secondary"} onClick={() => act(a, "resolve")}><CheckCheck size={14} />Resolve</Button>}
                   {a.allowed?.false_alarm && <Button size="sm" variant="ghost" onClick={() => act(a, "false_alarm")}><Ban size={14} />False alarm</Button>}

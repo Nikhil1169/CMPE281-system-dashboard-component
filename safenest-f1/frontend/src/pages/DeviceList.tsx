@@ -62,7 +62,7 @@ export default function DeviceListPage() {
         {isLoading ? <div className="space-y-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12" />)}</div> : items.length === 0 ? (
           <Empty title="No devices yet" action={can ? <Button onClick={() => setForm({ open: true, device: null })}><Plus size={16} />Add the first device</Button> : undefined}>Add the first device.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-[15px]">
               <thead className="border-b border-hairline bg-surface-2 text-sm text-muted">
                 <tr><th className="px-4 py-3 font-medium">Device</th><th className="px-4 py-3 font-medium">Room</th><th className="px-4 py-3 font-medium">State</th><th className="px-4 py-3 font-medium">Signal</th><th className="px-4 py-3 font-medium">Last seen</th><th className="px-4 py-3 font-medium">Firmware</th>{can && <th className="px-4 py-3"><span className="sr-only">Actions</span></th>}</tr>

@@ -5,7 +5,7 @@ import * as React from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import * as DM from "@radix-ui/react-dropdown-menu";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, Bell, BrainCircuit, Building2, CalendarClock, ChartPie, Cpu, DatabaseBackup, FileText, FlaskConical, HeartPulse, House, LayoutGrid, LogOut, Map, Moon, Search, Settings, Sun, WifiOff } from "lucide-react";
+import { Activity, Bell, BrainCircuit, Ellipsis, Building2, CalendarClock, ChartPie, Cpu, DatabaseBackup, FileText, FlaskConical, HeartPulse, House, LayoutGrid, LogOut, Map, Moon, Search, Settings, Sun, WifiOff } from "lucide-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiClient } from "@/api/ApiClient";
 import { LiveClient } from "@/api/LiveClient";
@@ -84,7 +84,7 @@ export function AppShell() {
       </div>
       {/* phone: bottom bar */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-hairline bg-surface/95 backdrop-blur md:hidden">
-        {menu.slice(0, 5).map((m) => {
+        {(menu.length > 5 ? menu.slice(0, 4) : menu).map((m) => {
           const Icon = ICONS[m.key] ?? Building2;
           return (
             <NavLink key={m.key} to={menuPath(m.key, m.path, houseIds)} className={({ isActive }) => cn("flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[12px]", isActive ? "text-accent" : "text-muted")}>
@@ -92,8 +92,38 @@ export function AppShell() {
             </NavLink>
           );
         })}
+        {menu.length > 5 && <MoreMenu items={menu.slice(4)} houseIds={houseIds} />}
       </nav>
     </div>
+  );
+}
+
+/** Phone bottom bar: the entries that do not fit (a role has more than five). */
+function MoreMenu({ items, houseIds }: { items: { key: string; label: string; path: string }[]; houseIds: string[] }) {
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const active = items.some((m) => pathname.startsWith(menuPath(m.key, m.path, houseIds)));
+  return (
+    <DM.Root>
+      <DM.Trigger asChild>
+        <button className={cn("flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] cursor-pointer", active ? "text-accent" : "text-muted")} aria-label="More pages">
+          <Ellipsis size={20} />More
+        </button>
+      </DM.Trigger>
+      <DM.Portal>
+        <DM.Content side="top" align="end" sideOffset={8} className="z-50 min-w-56 rounded-xl border border-hairline bg-surface p-1.5 shadow-pop">
+          {items.map((m) => {
+            const Icon = ICONS[m.key] ?? Building2;
+            return (
+              <DM.Item key={m.key} onSelect={() => nav(menuPath(m.key, m.path, houseIds))}
+                className="flex h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-ink outline-none data-[highlighted]:bg-surface-2">
+                <Icon size={18} className="text-muted" />{m.label}
+              </DM.Item>
+            );
+          })}
+        </DM.Content>
+      </DM.Portal>
+    </DM.Root>
   );
 }
 

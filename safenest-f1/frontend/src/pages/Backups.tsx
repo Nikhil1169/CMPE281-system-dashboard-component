@@ -91,7 +91,7 @@ export default function BackupsPage() {
               <tbody className="divide-y divide-hairline">
                 {(data ?? []).map((j) => (
                   <tr key={j.jobId}>
-                    <th scope="row" className="px-5 py-3 font-mono text-[13px] font-normal text-ink">{j.jobId}</th>
+                    <th scope="row" className="whitespace-nowrap px-5 py-3 font-mono text-[13px] font-normal text-ink">{j.jobId}</th>
                     <td className="px-5 py-3 text-body">{j.target === "mongo" ? "MongoDB" : "PostgreSQL"}{j.pointInTime ? <span className="block text-sm text-muted">to {j.pointInTime === "latest" ? "latest" : fmtTime(j.pointInTime)}</span> : null}</td>
                     <td className="px-5 py-3"><JobState status={j.status} />{j.error && <span className="block text-sm text-st-red-ink">{j.error}</span>}</td>
                     <td className="px-5 py-3 tabular-nums text-body">{j.startedAt ? fmtTime(utc(j.startedAt)) : "—"}</td>
