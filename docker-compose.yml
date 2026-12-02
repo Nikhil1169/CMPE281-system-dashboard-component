@@ -1,8 +1,8 @@
 # SafeNest platform: F1 System Dashboard + F3 Alert Monitor + F4 Data Management in one stack.
-# F2 (device manager) is not shared yet; F1's stub stands in for it behind F2_URL.
+# F2 (device manager): built by us from the paper (section III), with a Mosquitto MQTT broker and a device simulator.
 # Ports follow paper Table 52 where the services allow it: alert service 8003, data service 8004.
-# The dashboard talks to the real alert monitor (F3_URL) and data service (F4_URL). F2 is still F1's stub until the
-# device manager is shared; the stubs service also writes the shared platform seed (make seed).
+# The dashboard talks to the real device manager (F2_URL), alert monitor (F3_URL) and data service (F4_URL). The stubs
+# service now only writes the shared platform seed (make seed) and serves `make dev`.
 # One JWT_SECRET for the platform: the dashboard signs short-lived service tokens with it (aud f3 / f4).
 services:
   # ---------- shared ----------
@@ -42,6 +42,47 @@ services:
       postgres: { condition: service_healthy }
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # ---------- F2 device manager (paper section III; written by us, Charan's own code was not available) ----------
+  # Mosquitto with the dynamic-security plugin: one login per device (topics sn/{houseId}/{deviceId}/#) and one per
+  # house gateway (sn/{houseId}/#), created by F2. Plain MQTT inside the Docker network only; never published.
+  mosquitto:
+    image: eclipse-mosquitto:2
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    environment:
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:-change-me-mqtt}
+    volumes:
+      - ./safenest-f2/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./safenest-f2/mosquitto/entrypoint.sh:/mosquitto/config/entrypoint.sh:ro
+      - mqttdata:/mosquitto/data
+
+  f2:
+    build: ./safenest-f2
+    environment: &f2env
+      F4_URL: http://f4:8004/api/v1
+      F3_URL: http://f3:8000
+      REDIS_URL: redis://redis:6379/0                     # device.state on evt:house:{id} (the dashboard's channel)
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      MQTT_HOST: mosquitto
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:-change-me-mqtt}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:-change-me-gateway}
+      HEARTBEAT_SEC: ${HEARTBEAT_SEC:-30}
+    ports: ["8002:8002"]
+    depends_on:
+      mosquitto: { condition: service_started }
+      f4: { condition: service_started }
+      redis: { condition: service_healthy }
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8002/health')"], interval: 5s, retries: 30 }
+
+  # Device simulator (F2.12): one edge gateway per house over MQTT, heartbeats every 30 s, answers commands
+  f2-sim:
+    build: ./safenest-f2
+    command: python -m app.sim
+    environment:
+      <<: *f2env
+      F2_URL: http://f2:8002/api/v1
+    depends_on:
+      f2: { condition: service_healthy }
 
   # ---------- F3 alert monitor (Kunal Keshav Singh Sahni) ----------
   f3:
@@ -92,7 +133,7 @@ services:
     build: ./safenest-f1/backend
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
     environment:
-      F2_URL: http://stubs:9000/f2
+      F2_URL: http://f2:8002/api/v1           # real device manager (stub: http://stubs:9000/f2)
       F3_URL: http://f3:8000                 # real alert monitor (stub: http://stubs:9000/f3)
       F4_URL: http://f4:8004/api/v1          # real data service (stub: http://stubs:9000/f4)
       REDIS_URL: redis://redis:6379/0
@@ -106,6 +147,7 @@ services:
     depends_on:
       redis: { condition: service_healthy }
       stubs: { condition: service_started }
+      f2: { condition: service_started }
       f3: { condition: service_started }
       f4: { condition: service_started }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"], interval: 5s, retries: 20 }
@@ -122,4 +164,5 @@ volumes:
   f4pgdata:
   mongodata:
   f3data:
+  mqttdata:      # Mosquitto: logins and topic rules (dynamic-security.json)
   seed:          # platform seed file shared by stubs (writer) and F3 (reader)

@@ -1,14 +1,16 @@
-# SafeNest platform (F1 dashboard + F3 alert monitor + F4 data management): one-command targets.
-.PHONY: help install demo up down seed dev dev-backend dev-frontend test audit test-backend test-frontend test-e2e test-f3 test-f4 alert offline scenario simulate logs screenshots
+# SafeNest platform (F1 dashboard + F2 device manager + F3 alert monitor + F4 data management): one-command targets.
+.PHONY: help install demo up down seed dev dev-backend dev-frontend test audit test-backend test-frontend test-e2e test-f2 test-f3 test-f4 alert offline scenario simulate logs screenshots
 
 STUBS_URL ?= http://localhost:9000
 # In Docker the simulator sends sound events to the real alert monitor; with make dev (other STUBS_URL) it uses the stub
 F3_URL ?= $(if $(filter http://localhost:9000,$(STUBS_URL)),http://localhost:8003,)
+# ... and device changes go to the real device manager (F2)
+F2_URL ?= $(if $(filter http://localhost:9000,$(STUBS_URL)),http://localhost:8002/api/v1,)
 JWT_SECRET ?= change-me-in-production
-SIM = STUBS_URL=$(STUBS_URL) F3_URL=$(F3_URL) JWT_SECRET=$(JWT_SECRET)
+SIM = STUBS_URL=$(STUBS_URL) F3_URL=$(F3_URL) F2_URL=$(F2_URL) JWT_SECRET=$(JWT_SECRET)
 help:
 	@echo "make install    install backend (uv) and frontend (pnpm) dependencies"
-	@echo "make demo       docker compose up (F1 dashboard+web, F3 :8003, F4 :8004, databases) + seed data -> http://localhost:8080"
+	@echo "make demo       docker compose up (F1 dashboard+web, F2 :8002 + MQTT, F3 :8003, F4 :8004, databases) + seed data -> http://localhost:8080"
 	@echo "make dev        no Docker: dashboard with in-process stubs, SQLite, in-memory Redis (:8000) + Vite (:5173)"
 	@echo "make test       F1 pytest + Vitest + Playwright e2e, F3 pytest, F4 pytest (when the stack is up), one summary"
 	@echo "make audit      browser audit of every role, page, width and scenario (~6 min, stack up), then reseeds"
@@ -34,12 +36,14 @@ up:
 	@echo "waiting for F3 and F4..."; for i in $$(seq 1 60); do curl -sf http://localhost:8003/health >/dev/null && curl -sf http://localhost:8004/api/v1/health >/dev/null && break; sleep 2; done
 
 seed:
+	docker compose stop f2-sim f2    # F2 must not write its old device states over the new seed
 	docker compose exec -T stubs python -m stubs.seed --reset
 	docker compose exec -T redis redis-cli -n 0 FLUSHDB
 	docker compose exec -T f3 python -c "from app.seed import reset_and_seed; reset_and_seed()"
 	docker compose exec -T postgres psql -U safenest -d safenest -q -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/002_platform.sql 2>&1 | grep -v NOTICE || true
+	docker compose exec -T postgres psql -U safenest -d safenest -q -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/003_devices.sql 2>&1 | grep -v NOTICE || true
 	docker compose exec -T f4 python -m app.platform_seed /seed/platform_seed.json
-	docker compose restart dashboard f3
+	docker compose restart f2 dashboard f3 f2-sim
 	@for i in $$(seq 1 30); do curl -sf http://localhost:8000/api/v1/health >/dev/null && break; sleep 1; done
 
 down:
@@ -71,6 +75,9 @@ test-frontend:
 
 test-e2e:
 	cd safenest-f1/frontend && npx playwright test
+
+test-f2:
+	cd safenest-f2 && uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m pytest -v
 
 test-f3:
 	cd safenest-f3 && MODEL_ADAPTER=mock uv run --no-project --python 3.12 --with-requirements backend/requirements.txt python -m pytest tests -v -m "not ollama"
