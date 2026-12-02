@@ -16,11 +16,11 @@ run() { # name, dir, command...
   return "${PIPESTATUS[0]}"
 }
 
-run backend "$ROOT/backend" uv run pytest -v --no-header -p no:cacheprovider --cov=app --cov=stubs --cov-report=term --cov-report=html:"$OUT/backend-coverage"
+run backend "$ROOT/safenest-f1/backend" uv run pytest -v --no-header -p no:cacheprovider --cov=app --cov=stubs --cov-report=term --cov-report=html:"$OUT/backend-coverage"
 BE=$?
-run frontend "$ROOT/frontend" npx vitest run --coverage --coverage.reportsDirectory="$OUT/frontend-coverage"
+run frontend "$ROOT/safenest-f1/frontend" npx vitest run --coverage --coverage.reportsDirectory="$OUT/frontend-coverage"
 FE=$?
-run e2e "$ROOT/frontend" npx playwright test
+run e2e "$ROOT/safenest-f1/frontend" npx playwright test
 E2E=$?
 
 be_line=$(grep -E "passed" "$OUT/backend.log" | tail -1 | tr -d "=" | sed "s/^ *//")

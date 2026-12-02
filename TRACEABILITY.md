@@ -1,7 +1,7 @@
 # Traceability: paper function → code → endpoint → test
 
 Paper: *SafeNest Detailed Component Design*, Part II System Dashboard (F1). Paths are relative to the repo root.
-Tests: `B:` = `backend/tests/...` (pytest), `F:` = `frontend/src/test/components.test.tsx` (Vitest), `E2E:` = `frontend/e2e/main-scenario.spec.ts` (Playwright).
+Tests: `B:` = `safenest-f1/backend/tests/...` (pytest), `F:` = `safenest-f1/frontend/src/test/components.test.tsx` (Vitest), `E2E:` = `safenest-f1/frontend/e2e/main-scenario.spec.ts` (Playwright).
 
 ## Functions F1.1 – F1.16 (Table 1)
 
@@ -53,4 +53,4 @@ Client: `CityMapPage`, `FloorMapPage`, `HouseSheetPage`, `RoomProfilePanel` (pag
 | Gray pin shape | Not specified | Hollow circle | Color never alone |
 | Simulator endpoints | — | `POST /f3/sim/alerts`, `POST /f2/sim/devices/{id}/state` on the stubs only | Live demo |
 | Password reset e-mail | Shared notification service | Link written to the log and `GET /api/v1/dev/outbox` | No mail service in this component |
-| Remote-party alert link | Role "Alert link" (Table 13), page "Alert detail" | **Addition, not in the paper.** `POST /api/v1/alerts/{id}/link` (owner/staff who see it) returns a signed JWT link valid 24 h; `GET /api/v1/alert-link/{token}` returns a read-only summary of that one alert (no house id, no address, no actions; 410 expired, 404 invalid). Code: `backend/app/routers/alert_link.py`, `frontend/src/pages/AlertLink.tsx`, "Share read-only link" on Alert detail. Test: `contract::TestAlertLink` | The paper defines the role but no endpoint; the paper also lets the link acknowledge, the user asked for read-only |
+| Remote-party alert link | Role "Alert link" (Table 13), page "Alert detail" | **Addition, not in the paper.** `POST /api/v1/alerts/{id}/link` (owner/staff who see it) returns a signed JWT link valid 24 h; `GET /api/v1/alert-link/{token}` returns a read-only summary of that one alert (no house id, no address, no actions; 410 expired, 404 invalid). Code: `safenest-f1/backend/app/routers/alert_link.py`, `safenest-f1/frontend/src/pages/AlertLink.tsx`, "Share read-only link" on Alert detail. Test: `contract::TestAlertLink` | The paper defines the role but no endpoint; the paper also lets the link acknowledge, the user asked for read-only |

@@ -56,29 +56,29 @@ the shared logic, and the pages are covered by the end-to-end test instead. HTML
 ## Layout
 
 ```
-backend/   app/        dashboard service F1 (routers, services, rules, gateways, live, jobs, infra)
+safenest-f1/backend/   app/        dashboard service F1 (routers, services, rules, gateways, live, jobs, infra)
            stubs/      F2 / F3 / F4 stubs + seed.py
            scripts/    simulate.py
            tests/      unit/ contract/ live/
-frontend/  src/pages/  one file per screen   src/api/ ApiClient, LiveClient   src/store/ HouseStore, AuthStore
+safenest-f1/frontend/  src/pages/  one file per screen   src/api/ ApiClient, LiveClient   src/store/ HouseStore, AuthStore
            src/components/  ui (shadcn-style), charts, motion, status, layout      e2e/  Playwright
-docker-compose.yml  Makefile  DESIGN.md  TRACEABILITY.md  DEMO_SCRIPT.md  DEPLOY_EC2.md
+docker-compose.yml  Makefile  DESIGN.md  TRACEABILITY.md  DEMO_SCRIPT.md   (safenest-f1/DEPLOY_EC2.md, PLAN.md)
 ```
 
 ## Documents
 - **TRACEABILITY.md**: paper function F1.x → file → endpoint → test, plus every difference from the paper.
 - **DEMO_SCRIPT.md**: the 6-minute click-by-click scenario.
-- **DEPLOY_EC2.md**: Docker on EC2, pointing at the real components, and the production shape on AWS.
+- **safenest-f1/DEPLOY_EC2.md**: Docker on EC2, pointing at the real components, and the production shape on AWS.
 - **DESIGN.md**: the visual system (adapted from the Vercel DESIGN.md, with Linear's surfaces for dark mode).
 
 ## Design and screenshots
 - `DESIGN.md` and `PRODUCT.md` (written by Impeccable's init) describe the visual system and the product. Impeccable's design-detector hook is on for this project (`.impeccable/config.json`).
-- `screenshots/before` and `screenshots/after` hold the design pass (critique, fix, screenshot again) for the map, the alerts list and the charts, at 1440 and 1280 px. They also have the login, dark-theme and phone (390 px) shots.
-- `screenshots/video/live-alert.mp4` records a new alert turning a pin red and updating the list live.
+- `safenest-f1/screenshots/before` and `safenest-f1/screenshots/after` hold the design pass (critique, fix, screenshot again) for the map, the alerts list and the charts, at 1440 and 1280 px. They also have the login, dark-theme and phone (390 px) shots.
+- `safenest-f1/screenshots/video/live-alert.mp4` records a new alert turning a pin red and updating the list live.
 
 ## Pointing at the real components
 Set `F2_URL`, `F3_URL`, `F4_URL` (and a shared `REDIS_URL`) on the `dashboard` service. The gateways in
-`backend/app/gateways/neighbors.py` are the only code that calls a neighbor.
+`safenest-f1/backend/app/gateways/neighbors.py` are the only code that calls a neighbor.
 
 ## Known limits
 - The stubs are demo stand-ins: the F3 "AI" uses a fixed type → severity map, and device history for the uptime

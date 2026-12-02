@@ -16,7 +16,7 @@ services:
 
   # F2 device manager, F3 alert monitor, F4 data management (stubs behind the paper's API contracts)
   stubs:
-    build: ./backend
+    build: ./safenest-f1/backend
     command: sh -c "python -c 'from stubs.seed import seed_if_empty; seed_if_empty()' && uvicorn stubs.main:app --host 0.0.0.0 --port 9000"
     environment:
       DATABASE_URL: postgresql+psycopg://safenest:safenest@postgres:5432/safenest
@@ -30,7 +30,7 @@ services:
 
   # F1 System Dashboard service
   dashboard:
-    build: ./backend
+    build: ./safenest-f1/backend
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
     environment:
       F2_URL: http://stubs:9000/f2
@@ -51,7 +51,7 @@ services:
 
   # Web client: React build served by Nginx, which proxies /api and /ws to the dashboard service
   web:
-    build: ./frontend
+    build: ./safenest-f1/frontend
     ports: ["8080:80"]
     depends_on: [dashboard]
 

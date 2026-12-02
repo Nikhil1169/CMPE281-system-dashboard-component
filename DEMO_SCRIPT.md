@@ -24,6 +24,6 @@
 | 5:20 | As staff, open **System health**. | Redis, F2, F3 and F4 are up with their circuit breakers. The audit log shows the logins, the export and the refused attempt. | F1.16 · A9 |
 | **5:30** | Terminal: `make test`. | 146 backend tests (decision tables, every endpoint, WebSocket < 1 s), 13 frontend component tests and the Playwright end-to-end run. The summary prints coverage and the measured live delay. | component unit demo |
 
-**Recorded live-alert clip**: `make record` (the stack must be running) saves `screenshots/video/live-alert.webm`; an MP4 copy is in the same folder.
+**Recorded live-alert clip**: `make record` (the stack must be running) saves `safenest-f1/screenshots/video/live-alert.webm`; an MP4 copy is in the same folder.
 
 **Recorded scenario demo**: record 0:00–2:35 plus the reports step. For the live-alert close-up, keep the map and `make alert` side by side.

@@ -13,8 +13,8 @@ help:
 	@echo "make record     record the live-alert moment to screenshots/video/live-alert.webm"
 
 install:
-	cd backend && uv sync
-	cd frontend && pnpm install && npx playwright install chromium
+	cd safenest-f1/backend && uv sync
+	cd safenest-f1/frontend && pnpm install && npx playwright install chromium
 
 # ---------- Docker (paper deployment: one image per service) ----------
 demo: up seed
@@ -45,36 +45,36 @@ dev:
 	$(MAKE) -j2 dev-backend dev-frontend
 
 dev-backend:
-	cd backend && uv run uvicorn app.main:app --port 8000 --reload
+	cd safenest-f1/backend && uv run uvicorn app.main:app --port 8000 --reload
 
 dev-frontend:
-	cd frontend && pnpm dev
+	cd safenest-f1/frontend && pnpm dev
 
 # ---------- tests (component unit demo) ----------
 test:
 	@bash scripts/test_all.sh
 
 test-backend:
-	cd backend && uv run pytest -v --cov=app --cov=stubs
+	cd safenest-f1/backend && uv run pytest -v --cov=app --cov=stubs
 
 test-frontend:
-	cd frontend && npx vitest run --coverage
+	cd safenest-f1/frontend && npx vitest run --coverage
 
 test-e2e:
-	cd frontend && npx playwright test
+	cd safenest-f1/frontend && npx playwright test
 
 # ---------- live demo helpers (STUBS_URL=http://localhost:8000/stubs for make dev) ----------
 scenario:
-	cd backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate scenario
+	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate scenario
 
 alert:
-	cd backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate alert --house H-1042 --room Kitchen --type glass_break
+	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate alert --house H-1042 --room Kitchen --type glass_break
 
 offline:
-	cd backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate device --house H-1002 --state offline --minutes-ago 15
+	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate device --house H-1002 --state offline --minutes-ago 15
 
 simulate:
-	cd backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate run --rate 6
+	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate run --rate 6
 
 record:
-	cd frontend && WEB=$${WEB:-http://localhost:8080} STUBS_URL=$(STUBS_URL) node scripts/record_live_alert.mjs
+	cd safenest-f1/frontend && WEB=$${WEB:-http://localhost:8080} STUBS_URL=$(STUBS_URL) node scripts/record_live_alert.mjs

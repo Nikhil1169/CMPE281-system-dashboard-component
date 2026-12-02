@@ -2,7 +2,7 @@
 
 Source: **Vercel** DESIGN.md from `~/design-references/awesome-design-md` (light canvas, ink type, hairline borders, one blue
 for actions), adapted to the paper's GUI rules (5.1) for a calm, trustworthy, data-heavy care dashboard. The dark theme
-borrows **Linear**'s surface ladder. Tokens live in `frontend/src/index.css`.
+borrows **Linear**'s surface ladder. Tokens live in `safenest-f1/frontend/src/index.css`.
 
 ## 1. Visual theme
 Quiet, precise, clinical-but-warm. Near-white canvas, white cards with a hairline ring instead of heavy shadows, ink text.
