@@ -176,8 +176,12 @@ const fallId = (await staff.page.evaluate(async () => {
   const r = await fetch("/api/v1/alerts?houseId=H-1042&status=new,notified,escalated&size=20", { headers: { authorization: "Bearer " + JSON.parse(localStorage.getItem("safenest.auth") || "{}")?.accessToken } });
   return r.ok ? (await r.json()).items.find((a) => a.type === "fall")?.alertId : null;
 })) ?? null;
-// a fresh alert (an escalated one may not be escalated by hand, Table 45)
-await staff.page.getByLabel("What the microphone heard").fill("Someone calls for help from the kitchen");
+// a fresh emergency (an escalated one may not be escalated by hand, Table 45). Emergency, because only SMS and e-mail
+// to the care center carry its link, and a safety alert goes by push alone in the daytime (Table 44). From the last
+// microphone, so it is not merged with the scream above (same room and type within 10 minutes).
+const mics = await staff.page.locator("#sim-dev option").evaluateAll((os) => os.map((o) => o.value));
+await staff.page.selectOption("#sim-dev", mics[mics.length - 1]);
+await staff.page.getByLabel("What the microphone heard").fill("A loud scream, someone is hurt");
 await staff.page.getByRole("button", { name: "Send" }).click(); await sleep(2000);
 const freshId = (await outcome()).match(/Alert (A-[0-9a-f]+)/)?.[1];
 check(!!freshId, "fresh alert for escalation", String(freshId));
