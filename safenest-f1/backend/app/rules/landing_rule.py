@@ -16,9 +16,10 @@ def landing_page(role: str, house_ids: list[str], default_house: str | None) -> 
 
 
 MENUS = {
-    "owner": ["home", "map", "alerts", "reports", "settings"],
+    "owner": ["home", "map", "alerts", "routine", "reports", "settings"],
     "device_team": ["map", "floor", "devices", "alerts"],
-    "staff": ["ops", "map", "alerts", "devices", "reports", "settings", "health"],
+    "staff": ["ops", "map", "alerts", "routine", "devices", "reports", "ai", "simulator", "backups", "settings",
+              "health"],
 }
 
 MENU_LABELS = {
@@ -26,6 +27,9 @@ MENU_LABELS = {
     "floor": ("Floor maps", "/floor"), "devices": ("Devices", "/devices"), "alerts": ("Alerts", "/alerts"),
     "reports": ("Reports", "/reports"), "settings": ("Settings", "/settings"),
     "health": ("System health", "/health"),
+    # alert monitor (F3) and data service (F4) screens
+    "routine": ("Daily routine", "/routine"), "ai": ("AI models", "/ai"), "simulator": ("Simulator", "/simulator"),
+    "backups": ("Backups", "/backups"),
 }
 
 

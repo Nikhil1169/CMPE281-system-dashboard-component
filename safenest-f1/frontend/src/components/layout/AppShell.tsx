@@ -5,7 +5,7 @@ import * as React from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import * as DM from "@radix-ui/react-dropdown-menu";
 import { AnimatePresence, motion } from "motion/react";
-import { Activity, Bell, Building2, ChartPie, Cpu, FileText, HeartPulse, House, LayoutGrid, LogOut, Map, Moon, Search, Settings, Sun, WifiOff } from "lucide-react";
+import { Activity, Bell, BrainCircuit, Building2, CalendarClock, ChartPie, Cpu, DatabaseBackup, FileText, FlaskConical, HeartPulse, House, LayoutGrid, LogOut, Map, Moon, Search, Settings, Sun, WifiOff } from "lucide-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { ApiClient } from "@/api/ApiClient";
 import { LiveClient } from "@/api/LiveClient";
@@ -19,6 +19,7 @@ import { applyTheme } from "@/lib/theme";
 
 const ICONS: Record<string, React.ElementType> = {
   home: House, ops: Activity, map: Map, floor: LayoutGrid, devices: Cpu, alerts: ChartPie, reports: FileText, settings: Settings, health: HeartPulse,
+  routine: CalendarClock, ai: BrainCircuit, simulator: FlaskConical, backups: DatabaseBackup,
 };
 
 export function Logo({ className }: { className?: string }) {

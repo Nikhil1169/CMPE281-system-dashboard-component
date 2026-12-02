@@ -147,6 +147,71 @@ class F3Gateway(Gateway):
                            "latencyMs": m.get("latencyMs", m.get("avgLatencyMs")) or 0,
                            "errorRate": m.get("errorRate") or 0} for m in items]}
 
+    # ---- alert detail extras (L4, L9) ----
+    async def notifications(self, alert_id: str) -> list[dict]:
+        return await self.call("GET", f"/alerts/{alert_id}/notifications")
+
+    async def escalate(self, alert_id: str, target: str, version: int, note: str | None = None) -> dict:
+        res = await self.call("POST", f"/alerts/{alert_id}/escalate",
+                              json={"target": target, "version": version, **({"note": note} if note else {})})
+        return {**res, "alert": f3_alert(res["alert"])}
+
+    # ---- care-center link (F3's one-alert link; no service token, the link is the credential) ----
+    async def link_alert(self, alert_id: str, token: str) -> dict:
+        r = await self.http.get(f"/alerts/{alert_id}", params={"link": token})
+        if r.status_code != 200:
+            raise ApiError(404, "This link is not valid or has expired.")
+        return f3_alert(r.json())
+
+    async def link_acknowledge(self, alert_id: str, token: str, version: int) -> dict:
+        r = await self.http.patch(f"/alerts/{alert_id}", params={"link": token},
+                                  json={"action": "acknowledge", "version": version})
+        if r.status_code != 200:
+            raise ApiError(r.status_code if r.status_code in (403, 409) else 404,
+                           (r.json().get("message") if r.headers.get("content-type", "").startswith("application/json")
+                            else None) or "This alert can no longer be acknowledged.")
+        return f3_alert(r.json())
+
+    # ---- AI models (L10, L11) ----
+    async def register_model(self, tag: str, name: str | None) -> dict:
+        return await self.call("POST", "/ai/models", json={"tag": tag, **({"name": name} if name else {})})
+
+    async def sync_models(self) -> list[dict]:
+        return await self.call("POST", "/ai/models/sync")
+
+    async def ollama_tags(self) -> list[dict]:
+        return await self.call("GET", "/ai/ollama/tags")
+
+    async def evaluate_model(self, model_id: str) -> dict:
+        return await self.call("POST", f"/ai/models/{model_id}/evaluate")
+
+    async def deploy_model(self, model_id: str, action: str) -> dict:
+        return await self.call("POST", f"/ai/models/{model_id}/deploy", json={"action": action})
+
+    # ---- activity patterns (L8) ----
+    async def patterns(self, house_id: str) -> dict:
+        return await self.call("GET", f"/houses/{house_id}/patterns")
+
+    async def run_patterns(self, house_id: str) -> dict:
+        res = await self.call("POST", "/patterns/run", params={"houseId": house_id})
+        return {"created": [f3_alert(a) for a in res.get("created", [])]}
+
+    # ---- operations: status, audit, simulator (the home gateway's stand-in) ----
+    async def status(self) -> dict:
+        health, features = await asyncio.gather(self.call("GET", "/health"), self.call("GET", "/config/features"))
+        return {"health": health, "features": features}
+
+    async def monitor_audit(self, limit: int = 15) -> list[dict]:
+        return await self.call("GET", "/audit", params={"limit": limit})
+
+    async def simulate(self, kind: str, body: dict | None = None, params: dict | None = None) -> dict:
+        path = {"scenario": "/sim/scenario", "custom": "/sim/custom", "duplicate": "/sim/duplicate",
+                "coughs": "/sim/coughs", "outage": "/sim/outage"}[kind]
+        return await self.call("POST", path, json=body, params=params)
+
+    async def device_missed(self, device_id: str) -> dict:
+        return await self.call("POST", f"/devices/{device_id}/missed", json={})
+
     async def alert_rules(self, house_id: str) -> dict:
         return await self.call("GET", f"/houses/{house_id}/alert-rules")
 
@@ -311,6 +376,16 @@ class F4Gateway(Gateway):
                                                          "detail": detail})
         except Exception:
             pass  # auditing must never break the user's action
+
+    async def backups(self) -> list[dict]:
+        """P18 backup and restore jobs (the data service keeps them in Redis)."""
+        return [camel_keys(j) for j in (await self.call("GET", "/db/backups"))["items"]]
+
+    async def start_backup(self, target: str) -> dict:
+        return camel_keys(await self.call("POST", "/db/backups", json={"target": target}))
+
+    async def restore(self, target: str, point_in_time: str | None) -> dict:
+        return camel_keys(await self.call("POST", "/db/restore", json={"target": target, "point_in_time": point_in_time}))
 
     async def audit_list(self) -> list[dict]:
         return [f4_audit(a) for a in (await self.call("GET", "/audit-logs"))["items"]]

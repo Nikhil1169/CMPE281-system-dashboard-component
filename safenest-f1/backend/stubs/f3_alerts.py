@@ -333,3 +333,101 @@ async def sim_alert(request: Request):
         r = c.execute(select(db.alerts).where(db.alerts.c.alert_id == aid)).first()
     await publish(f"evt:house:{r.house_id}", "alert.created", alert_api(r))
     return alert_api(r)
+
+
+# ---------------- the rest of F3's API used by the dashboard's F3 screens (small stand-ins) ----------------
+_NOTES: dict[str, list[dict]] = {}
+_MODELS_STATE = {"M-A": "Active", "M-B": "Registered"}
+_RUNTIME = {"aiOutage": False}
+
+
+@app.get("/alerts/{alert_id}/notifications")
+def notifications(alert_id: str, request: Request):
+    get_alert(alert_id, request)
+    return _NOTES.get(alert_id, [])
+
+
+@app.post("/alerts/{alert_id}/escalate", status_code=202)
+async def escalate(alert_id: str, request: Request):
+    b = await request.json()
+    with db.engine.begin() as c:
+        r = c.execute(select(db.alerts).where(db.alerts.c.alert_id == alert_id)).first()
+        if not r:
+            not_found("alert")
+        guard(request, r.house_id)
+        if r.status in CLOSED:
+            raise HTTPException(409, "alert is already closed")
+        if (r.version or 1) != b.get("version", r.version or 1):
+            raise HTTPException(409, "This alert was changed by someone else. Reload and try again.")
+        c.execute(update(db.alerts).where(db.alerts.c.alert_id == alert_id)
+                  .values(status="escalated", version=(r.version or 1) + 1))
+        r = c.execute(select(db.alerts).where(db.alerts.c.alert_id == alert_id)).first()
+    note = {"id": len(_NOTES.get(alert_id, [])) + 1, "channel": "sms", "status": "sent", "sentAt": now_iso(),
+            "contact": "SafeNest Care Center" if b.get("target") != "family" else "next contact", "priority": 2,
+            "detail": f"manual escalation ({b.get('target', 'family')})", "link": None}
+    _NOTES.setdefault(alert_id, []).append(note)
+    await publish(f"evt:house:{r.house_id}", "alert.updated", alert_api(r))
+    return {"notificationIds": [note["id"]], "target": b.get("target", "family"), "alert": alert_api(r)}
+
+
+@app.post("/ai/models/{model_id}/evaluate")
+def evaluate(model_id: str):
+    return {"id": model_id, "started": True, "message": "evaluation running"}
+
+
+@app.post("/ai/models/{model_id}/deploy")
+async def deploy(model_id: str, request: Request):
+    b = await request.json()
+    if b.get("action") == "rollback":
+        _MODELS_STATE.update({"M-A": "Active", "M-B": "Retired"})
+        return {"id": "M-A", "status": "Active"}
+    _MODELS_STATE.update({k: ("Active" if k == model_id else "Retired") for k in _MODELS_STATE})
+    return {"id": model_id, "status": "Active"}
+
+
+@app.get("/houses/{house_id}/patterns")
+def patterns(house_id: str, request: Request):
+    guard(request, house_id)
+    typical = [0, 0, 0, 0, 0, 1, 2, 4, 5, 4, 3, 4, 5, 3, 3, 4, 5, 6, 4, 3, 2, 1, 0, 0]
+    return {"houseId": house_id, "day": now_iso()[:10], "localHour": 12, "baselineDays": 14,
+            "baseline": [float(v) for v in typical], "today": typical[:13] + [0] * 11, "deviationScore": 0.12,
+            "recentScores": [{"day": "yesterday", "score": 0.1}], "enough": True}
+
+
+@app.post("/patterns/run")
+def patterns_run(request: Request, houseId: str | None = None):
+    if houseId:
+        guard(request, houseId)
+    return {"created": []}
+
+
+@app.get("/config/features")
+def features():
+    return {"MODEL_ADAPTER": "stub", "aiOutage": _RUNTIME["aiOutage"], "ENABLE_CLOUD_DEPLOY": False,
+            "NOTIFIER": "log", "escalationTimeoutSec": 20, "promptVersion": "v1"}
+
+
+@app.get("/audit")
+def audit_list(limit: int = 15):
+    return []
+
+
+@app.post("/sim/scenario")
+async def sim_scenario(name: str):
+    atype = {"glass": "glass_break", "fall": "fall", "cough": "cough", "cough_night": "cough"}.get(name, "cough")
+    with db.engine.begin() as c:
+        room = c.execute(select(db.rooms.c.room_id).where(db.rooms.c.house_id == "H-1042",
+                                                         db.rooms.c.type == "kitchen")).scalar()
+    class _R:  # minimal request stand-in for sim_alert
+        async def json(self):
+            return {"houseId": "H-1042", "roomId": room, "type": atype}
+    a = await sim_alert(_R())
+    return {"eventId": f"E-{random.randint(1000, 9999)}", "status": "classified", "label": atype, "confidence": 0.9,
+            "reason": "stub", "alertId": a["alertId"], "modelVersion": "stub-classifier", "latencyMs": 1,
+            "duplicate": False}
+
+
+@app.post("/sim/outage")
+async def sim_outage(request: Request):
+    _RUNTIME["aiOutage"] = bool((await request.json()).get("on"))
+    return {"aiOutage": _RUNTIME["aiOutage"]}

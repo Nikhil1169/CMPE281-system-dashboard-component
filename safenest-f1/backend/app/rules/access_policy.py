@@ -21,6 +21,12 @@ MATRIX = {
     "alert_act":      {"owner": "own", "device_team": None, "staff": "all"},
     "devices":        {"owner": None, "device_team": "assigned", "staff": "all"},
     "devices_read":   {"owner": "own", "device_team": "assigned", "staff": "all"},
+    # Screens of the neighbors in the one GUI (roles from paper Table 38 L4, L8-L11 and Table 48 P18)
+    "patterns":       {"owner": "own", "device_team": None, "staff": "all"},   # F3 L8
+    "alert_escalate": {"owner": None, "device_team": None, "staff": "all"},    # F3 L4, L9
+    "ai_models":      {"owner": None, "device_team": None, "staff": "yes"},    # F3 L10, L11
+    "simulator":      {"owner": None, "device_team": None, "staff": "yes"},    # F3 operations (demo gateway)
+    "backups":        {"owner": None, "device_team": None, "staff": "yes"},    # F4 P17, P18
 }
 
 

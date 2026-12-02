@@ -398,3 +398,32 @@ def audit_list(size: int = 50):
         rows = c.execute(select(db.audit_logs).order_by(db.audit_logs.c.id.desc()).limit(size)).all()
     return {"items": [{"ts": r.ts, "userId": r.user_id, "action": r.action, "target": r.target,
                        "detail": r.detail} for r in rows]}
+
+
+# ---------------- P18 backups (small stand-in for the real data service) ----------------
+_JOBS: list[dict] = []
+
+
+@app.get("/db/backups")
+def list_backups():
+    return {"items": list(reversed(_JOBS))}
+
+
+@app.post("/db/backups", status_code=202)
+async def start_backup(request: Request):
+    b = await request.json()
+    if b.get("target") not in ("postgres", "mongo"):
+        raise HTTPException(400, "bad target")
+    job = {"job_id": f"J-{len(_JOBS) + 1:06d}", "status": "done", "target": b["target"], "started_at": now_iso(),
+           "finished_at": now_iso(), "size": "1024"}
+    _JOBS.append(job)
+    return {"job_id": job["job_id"], "status": "queued"}
+
+
+@app.post("/db/restore", status_code=202)
+async def restore(request: Request):
+    b = await request.json()
+    job = {"job_id": f"R-{len(_JOBS) + 1:06d}", "status": "simulated", "target": b.get("target"),
+           "point_in_time": b.get("point_in_time") or "latest", "note": "Demo-only restore."}
+    _JOBS.append(job)
+    return {"job_id": job["job_id"], "status": "accepted"}

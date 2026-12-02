@@ -6,6 +6,28 @@ import { Shape } from "@/components/status/StatusShape";
 import { fmtTime, labelOf } from "@/lib/status";
 import { ErrorState } from "@/pages/Forbidden";
 
+const mb = (b?: number) => (b == null ? "—" : `${(b / 1e6).toFixed(1)} MB`);
+
+/** Database health from the data service (F4, paper P17): PostgreSQL and MongoDB. */
+function DatabaseCard({ db }: { db: any }) {
+  if (!db) return <Card className="mt-4 p-5"><p className="text-[15px] text-muted">Database health is not available: the data service did not answer.</p></Card>;
+  const pg = typeof db.postgres === "object" ? db.postgres : null;
+  const mg = typeof db.mongo === "object" ? db.mongo : null;
+  const facts: [string, string][] = pg || mg ? [
+    ["PostgreSQL connections", String(pg?.connections ?? "—")], ["PostgreSQL size", mb(pg?.size_bytes)], ["Tables", String(pg?.tables ?? "—")],
+    ["Slow queries", String(pg?.slow_queries?.length ?? 0)], ["MongoDB storage", mb(mg?.storage_bytes)],
+    ["Collections", String(mg?.collections ?? "—")], ["Documents", (mg?.objects ?? 0).toLocaleString("en-US")],
+  ] : [["Engine", String(db.engine ?? "—")], ["Homes", String(db.houses ?? "—")]];
+  return (
+    <Card className="mt-4">
+      <CardHeader title="Databases" subtitle={pg || mg ? "Reported by the data service (F4)" : "F4 stub"} />
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 px-5 pb-5 sm:grid-cols-4">
+        {facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="text-xl font-semibold tabular-nums text-ink">{v}</dd></div>)}
+      </dl>
+    </Card>
+  );
+}
+
 export default function SystemHealthPage() {
   const { data: h, error } = useSystemHealth();
   if (error) return <ErrorState error={error} />;
@@ -23,6 +45,7 @@ export default function SystemHealthPage() {
           </Card>
         ))}
       </div>
+      <DatabaseCard db={h.database} />
       <Card className="mt-4">
         <CardHeader title="Audit log" subtitle="Logins, exports, configuration changes and refused attempts" />
         <div className="overflow-x-auto">

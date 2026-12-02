@@ -6,17 +6,22 @@ import { motion } from "motion/react";
 import { toast } from "sonner";
 import { ArrowLeft, Ban, Check, CheckCheck, LayoutGrid, Share2 } from "lucide-react";
 import { ApiClient, ApiError } from "@/api/ApiClient";
-import { alertAction, useAlert } from "@/hooks/api";
+import { alertAction, useAlert, useMe } from "@/hooks/api";
+import type { F3AlertFields } from "@/api/f3";
+import { AlertEvidence, AlertResponse } from "@/pages/f3/AlertInsights";
 import { ALERT_STATUS_WORD, fmtTime, labelOf, timeAgo } from "@/lib/status";
 import { Button, Card, CardHeader, PageHeader, Skeleton } from "@/components/ui";
 import { SeverityBadge } from "@/components/status/StatusShape";
 import { Page } from "@/components/motion";
 import { ErrorState } from "@/pages/Forbidden";
 
+type F3Alert = F3AlertFields & { alertId: string; status: string; confidence?: number };
+
 export default function AlertDetailPage() {
   const { alertId } = useParams();
   const qc = useQueryClient();
   const { data: a, error, isLoading } = useAlert(alertId);
+  const { data: me } = useMe();
   if (error) return <ErrorState error={error} />;
   if (isLoading || !a) return <Skeleton className="h-96" />;
   const act = async (action: "acknowledge" | "resolve" | "false_alarm") => {
@@ -32,7 +37,8 @@ export default function AlertDetailPage() {
       <PageHeader title={<span className="inline-flex flex-wrap items-center gap-3">{labelOf(a.type)} <SeverityBadge severity={a.severity} /></span>}
         subtitle={<>{a.houseName} · {a.room} · {fmtTime(a.time)} ({timeAgo(a.time)})</>}
         actions={<Button asChild variant="secondary"><Link to="/alerts"><ArrowLeft size={16} />All alerts</Link></Button>} />
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-4">
         <Card>
           <CardHeader title="What happened" subtitle={`Alert ${a.alertId} · detected with ${Math.round((a.confidence ?? 0) * 100)}% confidence`} />
           <div className="space-y-4 px-5 pb-5">
@@ -64,6 +70,10 @@ export default function AlertDetailPage() {
             {!a.allowed?.acknowledge && !a.allowed?.resolve && !a.allowed?.false_alarm && <p className="text-sm text-muted">No actions are open for your role on this alert.</p>}
           </div>
         </Card>
+        <AlertEvidence a={a as F3Alert} />
+        </div>
+        <div className="space-y-4">
+        <AlertResponse a={a as F3Alert} staff={me?.role === "staff"} />
         <Card>
           <CardHeader title="Timeline" />
           <ol className="relative mx-5 mb-5 border-l border-hairline-strong pl-5">
@@ -75,6 +85,7 @@ export default function AlertDetailPage() {
             ))}
           </ol>
         </Card>
+        </div>
       </div>
     </Page>
   );

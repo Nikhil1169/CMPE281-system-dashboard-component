@@ -20,7 +20,8 @@ from app.infra.kv import get_redis
 from app.jobs.job_worker import job_worker
 from app.jobs.rollup_task import last_rollup_end, rollup_task
 from app.live.live_hub import bridge, stats_ticker
-from app.routers import alert_link, auth, health, houses, live, reports, settings as settings_router, stats
+from app.routers import (alert_link, alert_monitor, auth, data_admin, health, houses, live, reports,
+                         settings as settings_router, stats)
 from app.rules.access_policy import User
 
 log = logging.getLogger("safenest")
@@ -67,7 +68,7 @@ async def http_handler(_, exc: StarletteHTTPException):
 
 
 for r in (auth.router, auth.prefs_router, houses.router, stats.router, reports.router, settings_router.router,
-          health.router, alert_link.router):
+          health.router, alert_link.router, alert_monitor.router, data_admin.router):
     app.include_router(r, prefix="/api/v1")
 app.include_router(live.router)
 

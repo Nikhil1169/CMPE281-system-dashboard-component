@@ -21,6 +21,10 @@ import SettingsPage from "@/pages/Settings";
 import SystemHealthPage from "@/pages/SystemHealth";
 import ForbiddenPage from "@/pages/Forbidden";
 import AlertLinkPage from "@/pages/AlertLink";
+import BackupsPage from "@/pages/Backups";
+import ModelsPage from "@/pages/f3/Models";
+import RoutinePage from "@/pages/f3/Routine";
+import SimulatorPage from "@/pages/f3/Simulator";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.accessToken);
@@ -62,6 +66,10 @@ export default function App() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/health" element={<SystemHealthPage />} />
+          <Route path="/backups" element={<BackupsPage />} />
+          <Route path="/routine" element={<RoutinePage />} />
+          <Route path="/ai" element={<ModelsPage />} />
+          <Route path="/simulator" element={<SimulatorPage />} />
           <Route path="/forbidden" element={<ForbiddenPage />} />
           <Route path="*" element={<ForbiddenPage notFound />} />
         </Route>
