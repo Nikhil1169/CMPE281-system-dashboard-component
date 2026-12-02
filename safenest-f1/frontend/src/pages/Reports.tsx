@@ -48,7 +48,7 @@ export default function ReportsPage() {
   return (
     <Page>
       <PageHeader title="Reports" subtitle="Alerts of a home for a day, a week, a month or any range, as CSV or PDF." />
-      <div className="grid gap-4 xl:grid-cols-[420px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
         <Card>
           <CardHeader title="New report" />
           <div className="space-y-4 px-5 pb-5">
