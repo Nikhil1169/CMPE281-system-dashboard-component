@@ -1,9 +1,10 @@
 // Home data sheet (F1.5, Template 4): add, edit and close a home: address, owner, residents, contacts and
 // place on the map. Validation (HouseSheetPage.validate): required fields, ZIP, e-mail, one emergency contact.
-// locate(): the server geocodes; if that fails the user clicks the home on the map.
+// Address: suggestions as you type fill city, state, ZIP and the pin; moving the pin (drag or click) looks up the
+// address there. If nothing is picked, the server geocodes on save; if that fails the user places the pin.
 import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { MapContainer, Marker, TileLayer, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ import { useAuthStore } from "@/store/AuthStore";
 import { Button, Card, CardHeader, Dialog, Field, Input, Notice, PageHeader, Select, Skeleton } from "@/components/ui";
 import { Page } from "@/components/motion";
 import { ErrorState } from "@/pages/Forbidden";
+import { AddressSearch, geo, type GeoAddress } from "@/components/AddressSearch";
 
 interface Resident { name: string; age?: number | string; notes?: string }
 interface Form { name: string; addressLine: string; city: string; state: string; zip: string; timezone: string; ownerEmail: string; residents: Resident[]; contacts: Contact[]; lat: number | null; lng: number | null }
@@ -43,6 +45,15 @@ function ClickToPlace({ onPick }: { onPick: (lat: number, lng: number) => void }
   return null;
 }
 
+/** Moves the map to a picked address (not when the user drags the pin: the map stays where they are). */
+function FlyTo({ to }: { to: { lat: number; lng: number; n: number } | null }) {
+  const map = useMap();
+  React.useEffect(() => { if (to) map.flyTo([to.lat, to.lng], 17, { duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 0.8 }); }, [to, map]);
+  return null;
+}
+
+type PinNote = { tone: "info" | "warn"; text: string } | null;
+
 export default function HouseSheetPage() {
   const { houseId } = useParams();
   const editing = !!houseId;
@@ -56,6 +67,11 @@ export default function HouseSheetPage() {
   const [needPin, setNeedPin] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [closing, setClosing] = React.useState(false);
+  const [flyTo, setFlyTo] = React.useState<{ lat: number; lng: number; n: number } | null>(null);
+  const [pinNote, setPinNote] = React.useState<PinNote>(null);
+  const pinSeq = React.useRef(0);
+  const formRef = React.useRef(f);
+  formRef.current = f;
   const isStaff = me?.role === "staff";
 
   React.useEffect(() => {
@@ -66,6 +82,35 @@ export default function HouseSheetPage() {
   if (error) return <ErrorState error={error} />;
   if (editing && (isLoading || !house)) return <Skeleton className="h-96" />;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const fillFrom = (a: GeoAddress) => setF((x) => ({ ...x, addressLine: a.addressLine, city: a.city || x.city, state: a.state || x.state, zip: a.zip || x.zip }));
+
+  const pickAddress = (a: GeoAddress) => {
+    fillFrom(a);
+    set("lat", a.lat); set("lng", a.lng);
+    setFlyTo((t) => ({ lat: a.lat, lng: a.lng, n: (t?.n ?? 0) + 1 }));
+    setNeedPin(false); setErrs((e) => ({ ...e, addressLine: "", city: "", state: "", zip: "" }));
+    setPinNote(a.exact ? { tone: "info", text: "Pin placed at this address. Drag it if the home is somewhere else on the lot." }
+      : { tone: "warn", text: "The map knows this street but not the house number. Drag the pin to the home." });
+  };
+
+  // the pin moved (drag or click): keep the point, then write the address found there into the form
+  const movePin = async (lat: number, lng: number) => {
+    setF((x) => ({ ...x, lat, lng })); setNeedPin(false);
+    const n = ++pinSeq.current;
+    setPinNote({ tone: "info", text: "Looking up the address at the pin…" });
+    try {
+      const { item } = await geo.reverse(lat, lng);
+      if (n !== pinSeq.current) return;
+      if (item) {
+        // the map often knows only the street: moving along the same street keeps the house number that was typed
+        const m = /^(\d+[A-Za-z]?)\s+(\S+)/.exec(formRef.current.addressLine);
+        const line = !item.exact && m && item.addressLine.toLowerCase().includes(m[2].toLowerCase()) ? `${m[1]} ${item.addressLine}` : item.addressLine;
+        fillFrom({ ...item, addressLine: line });
+        setPinNote({ tone: "info", text: `Address updated from the pin: ${[line, item.city, `${item.state} ${item.zip}`.trim()].filter(Boolean).join(", ")}.` });
+      }
+      else setPinNote({ tone: "warn", text: "No street address at this spot. The pin is kept; type the address above." });
+    } catch { if (n === pinSeq.current) setPinNote({ tone: "warn", text: "Could not look up the address here. The pin is kept; check the address above." }); }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,7 +158,7 @@ export default function HouseSheetPage() {
           <div className="grid gap-4 px-5 pb-5 sm:grid-cols-6">
             <div className="sm:col-span-3"><Field label="Name" htmlFor="name" error={errs.name}><Input id="name" value={f.name} onChange={(e) => set("name", e.target.value)} invalid={!!errs.name} placeholder="Lopez home" /></Field></div>
             {isStaff && !editing && <div className="sm:col-span-3"><Field label="Owner e-mail" htmlFor="owner" error={errs.ownerEmail} hint="The owner's account gets this home."><Input id="owner" type="email" value={f.ownerEmail} onChange={(e) => set("ownerEmail", e.target.value)} invalid={!!errs.ownerEmail} /></Field></div>}
-            <div className="sm:col-span-6"><Field label="Street address" htmlFor="addr" error={errs.addressLine}><Input id="addr" value={f.addressLine} onChange={(e) => set("addressLine", e.target.value)} invalid={!!errs.addressLine} placeholder="120 S 10th St" /></Field></div>
+            <div className="sm:col-span-6"><Field label="Street address" htmlFor="addr" error={errs.addressLine} hint="Start typing, then pick the address. City, state, ZIP and the map fill in."><AddressSearch id="addr" value={f.addressLine} onChange={(v) => set("addressLine", v)} onPick={pickAddress} invalid={!!errs.addressLine} placeholder="500 Story Rd" /></Field></div>
             <div className="sm:col-span-3"><Field label="City" htmlFor="city" error={errs.city}><Input id="city" value={f.city} onChange={(e) => set("city", e.target.value)} invalid={!!errs.city} /></Field></div>
             <div className="sm:col-span-1"><Field label="State" htmlFor="st" error={errs.state}><Input id="st" value={f.state} maxLength={2} onChange={(e) => set("state", e.target.value)} invalid={!!errs.state} /></Field></div>
             <div className="sm:col-span-2"><Field label="ZIP" htmlFor="zip" error={errs.zip}><Input id="zip" inputMode="numeric" value={f.zip} onChange={(e) => set("zip", e.target.value)} invalid={!!errs.zip} placeholder="95112" /></Field></div>
@@ -148,16 +193,20 @@ export default function HouseSheetPage() {
           </div>
         </Card>
         <Card className="lg:col-span-2">
-          <CardHeader title={<span className="inline-flex items-center gap-2"><MapPin size={18} />Place on the map</span>} subtitle={f.lat ? `${f.lat}, ${f.lng}` : "Found from the address when you save. You can also click the map."} />
+          <CardHeader title={<span className="inline-flex items-center gap-2"><MapPin size={18} />Place on the map</span>} subtitle={f.lat ? "Drag the pin or click the map to move it. The address follows the pin." : "Pick an address above, or click the home on the map."} />
           <div className="px-5 pb-5">
             {needPin && <div className="mb-3"><Notice tone="warn">Click the home on the map.</Notice></div>}
+            {pinNote && !needPin && <div className="mb-3" aria-live="polite"><Notice tone={pinNote.tone}>{pinNote.text}</Notice></div>}
             <div className="overflow-hidden rounded-lg border border-hairline">
               <MapContainer center={[f.lat ?? 37.329, f.lng ?? -121.888]} zoom={f.lat ? 15 : 12} className="h-72 w-full" aria-label="Click to place the home">
                 <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                <ClickToPlace onPick={(lat, lng) => { setF((x) => ({ ...x, lat, lng })); setNeedPin(false); }} />
-                {f.lat && f.lng && <Marker position={[f.lat, f.lng]} icon={pinIcon} />}
+                <ClickToPlace onPick={movePin} />
+                <FlyTo to={flyTo} />
+                {f.lat && f.lng && <Marker position={[f.lat, f.lng]} icon={pinIcon} draggable title="Home location: drag to move"
+                  eventHandlers={{ dragend: (e) => { const p = e.target.getLatLng(); movePin(Number(p.lat.toFixed(6)), Number(p.lng.toFixed(6))); } }} />}
               </MapContainer>
             </div>
+            {f.lat && f.lng && <p className="mt-2 font-mono text-sm tabular-nums text-muted">{f.lat}, {f.lng}</p>}
           </div>
         </Card>
         <div className="lg:col-span-2 space-y-3">
