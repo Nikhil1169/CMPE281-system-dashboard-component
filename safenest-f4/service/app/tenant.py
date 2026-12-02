@@ -16,7 +16,8 @@ class Ctx:
 async def context(authorization: str = Header(...)) -> Ctx:
     try:
         token = authorization.removeprefix("Bearer ").strip()
-        claims = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        # audience "f4": the dashboard's service tokens name their audience; tokens without one still pass
+        claims = jwt.decode(token, JWT_SECRET, algorithms=["HS256"], audience="f4")
         return Ctx(claims["sub"], claims["role"], claims.get("houses", []))
     except (JWTError, KeyError, AttributeError):
         raise HTTPException(401, "invalid token")
