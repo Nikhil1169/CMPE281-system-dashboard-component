@@ -1,12 +1,12 @@
-# SafeNest System Dashboard (F1): one-command targets.
-.PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e alert offline scenario simulate logs screenshots
+# SafeNest platform (F1 dashboard + F3 alert monitor + F4 data management): one-command targets.
+.PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e test-f3 test-f4 alert offline scenario simulate logs screenshots
 
 STUBS_URL ?= http://localhost:9000
 help:
 	@echo "make install    install backend (uv) and frontend (pnpm) dependencies"
-	@echo "make demo       docker compose up (postgres, redis, stubs, dashboard, web) + seed data -> http://localhost:8080"
+	@echo "make demo       docker compose up (F1 dashboard+web, F3 :8003, F4 :8004, databases) + seed data -> http://localhost:8080"
 	@echo "make dev        no Docker: dashboard with in-process stubs, SQLite, in-memory Redis (:8000) + Vite (:5173)"
-	@echo "make test       pytest + Vitest + Playwright e2e, with a summary and coverage"
+	@echo "make test       F1 pytest + Vitest + Playwright e2e, F3 pytest, F4 pytest (when the stack is up), one summary"
 	@echo "make scenario   live demo: a cough, then glass breaks in the Lopez kitchen (H-1042)"
 	@echo "make alert      one emergency alert   make offline   one device goes offline (15 min ago)"
 	@echo "make simulate   random alerts and device changes, ~6 per minute"
@@ -26,18 +26,21 @@ demo: up seed
 up:
 	docker compose up -d --build
 	@echo "waiting for the dashboard..."; for i in $$(seq 1 60); do curl -sf http://localhost:8000/api/v1/health >/dev/null && break; sleep 2; done
+	@echo "waiting for F3 and F4..."; for i in $$(seq 1 60); do curl -sf http://localhost:8003/health >/dev/null && curl -sf http://localhost:8004/api/v1/health >/dev/null && break; sleep 2; done
 
 seed:
 	docker compose exec -T stubs python -m stubs.seed --reset
-	docker compose exec -T redis redis-cli FLUSHALL
-	docker compose restart dashboard
+	docker compose exec -T redis redis-cli -n 0 FLUSHDB
+	docker compose exec -T f3 python -c "from app.seed import reset_and_seed; reset_and_seed()"
+	docker compose exec -T f4 sh -c "sed 's#@localhost:5432#@postgres:5432#' > /tmp/seed.py && python /tmp/seed.py >/dev/null" < safenest-f4/scripts/seed.py
+	docker compose restart dashboard f3
 	@for i in $$(seq 1 30); do curl -sf http://localhost:8000/api/v1/health >/dev/null && break; sleep 1; done
 
 down:
 	docker compose down
 
 logs:
-	docker compose logs -f dashboard stubs
+	docker compose logs -f dashboard stubs f3 f4
 
 # ---------- without Docker ----------
 dev:
@@ -62,6 +65,12 @@ test-frontend:
 
 test-e2e:
 	cd safenest-f1/frontend && npx playwright test
+
+test-f3:
+	cd safenest-f3 && MODEL_ADAPTER=mock uv run --no-project --python 3.12 --with-requirements backend/requirements.txt python -m pytest tests -v -m "not ollama"
+
+test-f4:   # needs the Docker stack (make demo)
+	docker compose run --rm --no-deps -T -v "$(CURDIR)/safenest-f4/service:/app" f4 sh -c "pip install -q --root-user-action=ignore -r requirements-dev.txt && pytest -v"
 
 # ---------- live demo helpers (STUBS_URL=http://localhost:8000/stubs for make dev) ----------
 scenario:

@@ -1,7 +1,60 @@
-# SafeNest System Dashboard (F1) with stubs of its neighbors.
-# To use a teammate's real component, change F2_URL / F3_URL / F4_URL of the dashboard service.
+# SafeNest platform: F1 System Dashboard + F3 Alert Monitor + F4 Data Management in one stack.
+# F2 (device manager) is not shared yet; F1's stub stands in for it behind F2_URL.
+# Ports follow paper Table 52 where the services allow it: alert service 8003, data service 8004.
+# Until milestones M2/M3 rewire the gateways, the dashboard still talks to its stubs (F2_URL / F3_URL / F4_URL);
+# the real F3 and F4 run next to it and can be used directly on :8003 and :8004.
 services:
+  # ---------- shared ----------
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+
+  # ---------- F4 data management (Krishna Panjiyar) ----------
+  # Named "postgres" because F4's backup job runs pg_dump -h postgres.
   postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: safenest
+      POSTGRES_USER: safenest
+      POSTGRES_PASSWORD: safenest
+    volumes:
+      - f4pgdata:/var/lib/postgresql/data
+      - ./safenest-f4/service/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U safenest"], interval: 3s, retries: 20 }
+
+  mongo:
+    image: mongo:7
+    volumes: [mongodata:/data/db]
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 5s, retries: 20 }
+
+  f4:
+    build: ./safenest-f4/service
+    environment:
+      PG_DSN: postgresql://safenest_app:safenest_app@postgres:5432/safenest   # non-superuser, so RLS applies
+      MONGO_URI: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379/1      # db 1: make seed flushes F1's db 0 only
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+    ports: ["8004:8004"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # ---------- F3 alert monitor (Kunal Keshav Singh Sahni) ----------
+  f3:
+    build: ./safenest-f3
+    environment:
+      MODEL_ADAPTER: ${F3_MODEL_ADAPTER:-mock}           # F3_MODEL_ADAPTER=ollama uses Ollama on the host
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      DATABASE_URL: sqlite:////app/data/safenest.db
+      ENABLE_CLOUD_DEPLOY: "false"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [f3data:/app/data]
+    ports: ["8003:8000"]
+
+  # ---------- F1 system dashboard (Nikhil Raj Singh) ----------
+  # Database of F1's neighbor stubs (F2 now; F3/F4 stubs until M2/M3).
+  stubs-db:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: safenest
@@ -10,25 +63,19 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U safenest"], interval: 3s, retries: 20 }
 
-  redis:
-    image: redis:7-alpine
-    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
-
-  # F2 device manager, F3 alert monitor, F4 data management (stubs behind the paper's API contracts)
   stubs:
     build: ./safenest-f1/backend
     command: sh -c "python -c 'from stubs.seed import seed_if_empty; seed_if_empty()' && uvicorn stubs.main:app --host 0.0.0.0 --port 9000"
     environment:
-      DATABASE_URL: postgresql+psycopg://safenest:safenest@postgres:5432/safenest
+      DATABASE_URL: postgresql+psycopg://safenest:safenest@stubs-db:5432/safenest
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       MEDIA_DIR: /data/media
     ports: ["9000:9000"]   # exposed so the simulator can push events (make scenario)
     depends_on:
-      postgres: { condition: service_healthy }
+      stubs-db: { condition: service_healthy }
       redis: { condition: service_healthy }
 
-  # F1 System Dashboard service
   dashboard:
     build: ./safenest-f1/backend
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
@@ -56,5 +103,8 @@ services:
     depends_on: [dashboard]
 
 volumes:
-  pgdata:
+  pgdata:        # F1 stubs (kept from before the merge)
   reports:
+  f4pgdata:
+  mongodata:
+  f3data:
