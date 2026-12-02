@@ -1,5 +1,6 @@
 """F2Gateway, F3Gateway, F4Gateway: method names follow Figure 6."""
 import asyncio
+import json
 
 from app.config import settings
 from app.errors import ApiError
@@ -153,9 +154,57 @@ class F3Gateway(Gateway):
         return await self.call("PUT", f"/houses/{house_id}/alert-rules", json=rules)
 
 
+def _camel(key: str) -> str:
+    head, *rest = key.split("_")
+    return head + "".join(w[:1].upper() + w[1:] for w in rest)
+
+
+def camel_keys(d: dict) -> dict:
+    """Top-level keys only: the data service's original endpoints answer in snake_case (house_id), the paper's
+    JSON contract and the dashboard use camelCase (houseId). camelCase keys pass unchanged."""
+    return {(_camel(k) if "_" in k.strip("_") else k): v for k, v in d.items()}
+
+
+def f4_house(h: dict) -> dict:
+    """A house record in the dashboard's terms: houseId..., plus address and lifecycle (active | closed)."""
+    h = camel_keys(h)
+    if h.get("ownerId") is not None:
+        h["ownerId"] = str(h["ownerId"])
+    h.setdefault("lifecycle", h.get("status", "active"))
+    h.setdefault("address", ", ".join(x for x in (h.get("addressLine"), h.get("city"), h.get("state")) if x))
+    h.setdefault("residents", [])
+    return h
+
+
+def f4_event(e: dict) -> dict:
+    """P10 event (event_id, house_id, room_id, label, ts) as the dashboard's chart input (houseId, roomId, type, time)."""
+    if "label" not in e:
+        return e                                        # already in the dashboard's shape (stub)
+    ts = e.get("ts") or ""
+    return {"houseId": e.get("house_id"), "roomId": e.get("room_id"), "type": e["label"],
+            "severity": e.get("severity", "info"), "time": ts if ts.endswith("Z") or "+" in ts[10:] else ts + "Z"}
+
+
+def f4_audit(a: dict) -> dict:
+    if "log_id" not in a:
+        return a
+    detail = a.get("details")
+    if isinstance(detail, str):
+        try:
+            detail = json.loads(detail)
+        except ValueError:
+            pass
+    return {"ts": a.get("created_at"), "userId": None if a.get("user_id") is None else str(a["user_id"]),
+            "action": a["action"], "target": a.get("entity"),
+            "detail": detail if isinstance(detail, str) or detail is None else json.dumps(detail)}
+
+
 class F4Gateway(Gateway):
-    """System database management."""
-    name, prefix, health_path = "F4 data management", "/f4", "/db/health"
+    """System database management (paper section V, Table 48). P19 /health is the probe (no token needed)."""
+    name, prefix, health_path = "F4 data management", "/f4", "/health"
+
+    def auth_headers(self) -> dict:
+        return {"Authorization": f"Bearer {service_token('f4')}"}
 
     async def user_by_email(self, email: str) -> dict:
         return await self.call("GET", "/users", params={"email": email})
@@ -175,19 +224,19 @@ class F4Gateway(Gateway):
         items, page_no = [], 1
         while True:  # F1 fetches multiple F4 pages as needed (Table 6, Paging)
             res = await self.call("GET", "/houses", params={**params, "page": page_no})
-            items += res["items"]
+            items += [f4_house(h) for h in res["items"]]
             if page_no * res["size"] >= res["total"]:
                 return items
             page_no += 1
 
     async def house(self, house_id: str) -> dict:
-        return await self.call("GET", f"/houses/{house_id}")
+        return f4_house(await self.call("GET", f"/houses/{house_id}"))
 
     async def create_house(self, body: dict) -> dict:
-        return await self.call("POST", "/houses", json=body)
+        return f4_house(await self.call("POST", "/houses", json=body))
 
     async def update_house(self, house_id: str, body: dict) -> dict:
-        return await self.call("PUT", f"/houses/{house_id}", json=body)
+        return f4_house(await self.call("PUT", f"/houses/{house_id}", json=body))
 
     async def close_house(self, house_id: str, reason: str):
         return await self.call("DELETE", f"/houses/{house_id}", params={"reason": reason})
@@ -218,10 +267,17 @@ class F4Gateway(Gateway):
         return await self.call("GET", f"/billing/{house_id}", params={"month": month} if month else None)
 
     async def events(self, house_id: str | None, frm: str, to: str) -> list[dict]:
-        params = {"from": frm, "to": to}
+        """P10, every page (the data service pages by 1000 and gives the total)."""
+        params = {"from": frm, "to": to, "size": 1000}
         if house_id:
-            params["houseId"] = house_id
-        return (await self.call("GET", "/events", params=params))["items"]
+            params["houseId"] = params["house_id"] = house_id
+        items, page_no = [], 1
+        while True:
+            res = await self.call("GET", "/events", params={**params, "page": page_no})
+            items += [f4_event(e) for e in res["items"]]
+            if "total" not in res or page_no * res.get("size", 1000) >= res["total"] or not res["items"]:
+                return items
+            page_no += 1
 
     async def rollups(self, q: dict) -> list[dict]:
         return (await self.call("GET", "/rollups", params={k: v for k, v in q.items() if v is not None}))["items"]
@@ -257,7 +313,7 @@ class F4Gateway(Gateway):
             pass  # auditing must never break the user's action
 
     async def audit_list(self) -> list[dict]:
-        return (await self.call("GET", "/audit-logs"))["items"]
+        return [f4_audit(a) for a in (await self.call("GET", "/audit-logs"))["items"]]
 
 
 class Gateways:

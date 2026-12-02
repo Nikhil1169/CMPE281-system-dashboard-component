@@ -201,23 +201,37 @@ def seed(reset: bool = False):
         c.execute(insert(db.subscriptions), subs)
         for i in range(0, len(alerts), 1000):
             c.execute(insert(db.alerts), alerts[i:i + 1000])
-    export_platform_seed(houses, rooms, devices, contacts, alerts)
+    export_platform_seed(houses, rooms, devices, contacts, alerts, users=users, subs=subs)
     return {"houses": len(houses), "rooms": len(rooms), "devices": len(devices), "alerts": len(alerts), "users": len(users)}
 
 
-def export_platform_seed(houses, rooms, devices, contacts, alerts):
-    """Write the same homes for the real alert monitor (F3), so both components share houses, rooms, devices,
-    contacts and the alert history (its SEED_FILE). Only when PLATFORM_SEED_FILE is set (Docker: a shared volume)."""
+def export_platform_seed(houses, rooms, devices, contacts, alerts, users=(), subs=()):
+    """Write the same homes for the real alert monitor (F3) and data service (F4), so all components share users,
+    houses, rooms, devices, contacts, subscriptions and the alert history. Only when PLATFORM_SEED_FILE is set
+    (Docker: a shared volume). F4 keeps numeric user ids, so "U-77" is exported as 77."""
     path = os.environ.get("PLATFORM_SEED_FILE")
     if not path:
         return
     data = {
-        "houses": [{"houseId": h["house_id"], "name": h["name"], "timezone": h.get("timezone", "America/Los_Angeles")}
-                   for h in houses],
-        "rooms": [{"roomId": r["room_id"], "houseId": r["house_id"], "name": r["name"]} for r in rooms],
+        "users": [{"userId": int(u["user_id"].split("-")[1]), "name": u["name"], "email": u["email"],
+                   "role": u["role"], "pwHash": u["pw_hash"],
+                   "assignedHouseIds": u["house_ids"] if u["role"] == "device_team" else []} for u in users],
+        "houses": [{"houseId": h["house_id"], "name": h["name"], "timezone": h.get("timezone", "America/Los_Angeles"),
+                    "ownerEmail": h.get("owner_email"), "addressLine": h["address_line"], "city": h["city"],
+                    "state": h["state"], "zip": h["zip"], "lat": h["lat"], "lng": h["lng"],
+                    "residents": h.get("residents") or [], "status": h.get("status", "active")} for h in houses],
+        "rooms": [{"roomId": r["room_id"], "houseId": r["house_id"], "name": r["name"], "type": r["type"],
+                   "floor": r.get("floor", 1), "x": r["x"], "y": r["y"], "w": r["w"], "h": r["h"],
+                   "audioOn": r.get("audio_on", False), "cameraOn": r.get("camera_on", False),
+                   "sensitivity": r.get("sensitivity", 3), "schedule": r.get("schedule") or [],
+                   "applyState": r.get("apply_state", "applied")} for r in rooms],
+        "subscriptions": [{"subId": x["sub_id"], "houseId": x["house_id"], "serviceType": x["service_type"],
+                           "plan": x["plan"], "status": x["status"], "start": x.get("start"), "end": x.get("end")}
+                          for x in subs],
         "devices": [{"deviceId": d["device_id"], "houseId": d["house_id"], "roomId": d["room_id"], "type": d["type"],
                      "state": d["state"], "lastSeen": d.get("last_seen")} for d in devices],
-        "contacts": [{"houseId": c["house_id"], "name": c["name"], "phone": c.get("phone", ""),
+        "contacts": [{"houseId": c["house_id"], "name": c["name"], "type": c.get("type", "family"),
+                      "phone": c.get("phone", ""),
                       "email": c.get("email", ""), "priority": c.get("priority", 9)} for c in contacts],
         "alerts": [{"alertId": a["alert_id"], "houseId": a["house_id"], "roomId": a["room_id"], "type": a["type"],
                     "severity": a["severity"], "status": a["status"], "createdAt": a["time"],

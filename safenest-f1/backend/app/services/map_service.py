@@ -118,6 +118,9 @@ class MapService:
         if user.role == "owner":
             body["ownerEmail"] = user.email
         house = await gateways().f4.create_house(body)
+        if user.role != "staff" and house["houseId"] not in user.house_ids:
+            # the creator owns the new home from now on; the next calls (rooms) carry it in their token
+            user.house_ids.append(house["houseId"])
         # room setup (Table 16: Add a home -> room setup): start from a default layout the device team can move
         import uuid as _uuid
         base = [("Living room", "living", 0, 0, .5, .55), ("Kitchen", "kitchen", .5, 0, .5, .4), ("Hall", "hall", .5, .4, .5, .15),

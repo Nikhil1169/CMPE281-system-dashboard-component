@@ -22,7 +22,12 @@ def service_token(audience: str) -> str:
     now = int(time.time())
     claims = {"iss": "f1", "aud": audience, "iat": now, "exp": now + TOKEN_TTL}
     if user is None:
-        claims.update(sub="f1-service", name="SafeNest dashboard", role="service", houses=[])
+        # F3 knows a service role (Table 38 "sv"). F4's tenant rule (Table 53) knows staff and non-staff only,
+        # and its audit keeps numeric user ids: background calls to F4 use staff scope as user 0.
+        if audience == "f4":
+            claims.update(sub="0", name="SafeNest dashboard", role="staff", houses=[])
+        else:
+            claims.update(sub="f1-service", name="SafeNest dashboard", role="service", houses=[])
     else:
         claims.update(sub=user.id, name=user.name, email=user.email, role=user.role,
                       houses=[] if user.role == "staff" else list(user.house_ids))
