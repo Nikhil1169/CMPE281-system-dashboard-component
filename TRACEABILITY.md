@@ -46,7 +46,7 @@ Client: `CityMapPage`, `FloorMapPage`, `HouseSheetPage`, `RoomProfilePanel` (pag
 |---|---|---|---|
 | Chart rollups | MongoDB `stats_rollups` (3.8.3) | PostgreSQL table `stats_rollups` in the **F4 stub**, same document shape (Fig. 23) in a JSON column | Agreed with the team lead; response shape is identical, so the real F4 can replace the stub with no dashboard change |
 | Report/clip files | S3 signed URLs, 300 s | `STORAGE=disk` HMAC-signed links valid 300 s (`app/infra/storage.py`); `STORAGE=s3` gives real S3 presigned URLs | Local runs without AWS |
-| Batch reads | Algorithm 2 calls `F2.states(ids)`, `F3.openAlerts(ids)` | F2 stub `GET /devices/state?houseIds=`; F3 `GET /alerts?houseIds=&open=true` | The paper's algorithm needs a batch read; Table 12 lists only per-house calls |
+| Batch reads | Algorithm 2 calls `F2.states(ids)`, `F3.openAlerts(ids)` | F2 stub `GET /devices/state?houseIds=`; F3 **L5** `GET /alerts/open?houseIds=` (paper Table 38) | The paper's algorithm needs a batch read; Table 12 lists only per-house calls |
 | Alert / device APIs in the browser | Pages use "F3 alert APIs", "F2 device APIs" (Table 26) | Passed through F1 at `/api/v1/alerts…`, `/api/v1/houses/{id}/devices…`, `/api/v1/devices/{id}…` with the access checks | Browser never calls a neighbor directly (Fig. 5 layering) |
 | Contacts / subscriptions in F4 | Owned by data management | F4 stub `/houses/{id}/contacts`, `/houses/{id}/subscriptions` | Table 12 does not list them; they are F4 data |
 | Room setup after Add home | Table 16 "room setup" | New homes get a default 5-room layout the device team can move | A floor map needs rooms |
@@ -54,3 +54,24 @@ Client: `CityMapPage`, `FloorMapPage`, `HouseSheetPage`, `RoomProfilePanel` (pag
 | Simulator endpoints | — | `POST /f3/sim/alerts`, `POST /f2/sim/devices/{id}/state` on the stubs only | Live demo |
 | Password reset e-mail | Shared notification service | Link written to the log and `GET /api/v1/dev/outbox` | No mail service in this component |
 | Remote-party alert link | Role "Alert link" (Table 13), page "Alert detail" | **Addition, not in the paper.** `POST /api/v1/alerts/{id}/link` (owner/staff who see it) returns a signed JWT link valid 24 h; `GET /api/v1/alert-link/{token}` returns a read-only summary of that one alert (no house id, no address, no actions; 410 expired, 404 invalid). Code: `safenest-f1/backend/app/routers/alert_link.py`, `safenest-f1/frontend/src/pages/AlertLink.tsx`, "Share read-only link" on Alert detail. Test: `contract::TestAlertLink` | The paper defines the role but no endpoint; the paper also lets the link acknowledge, the user asked for read-only |
+
+## Integration with the real alert monitor (F3, `safenest-f3/`)
+
+The dashboard calls the real F3 (`F3_URL=http://f3:8000`); F1's F3 stub (`safenest-f1/backend/stubs/f3_alerts.py`) now speaks the same contract and is used only by `make dev` and the F1 tests.
+Tests: `B:contract/test_f3_integration.py` (F1 side), `safenest-f3/tests/test_platform.py` (F3 side).
+
+| Item | Paper | Implementation | Why |
+|---|---|---|---|
+| Service token | Table 38 role "sv"; P21 "service forwards the authenticated creator context" | F1 signs a 120 s HS256 JWT per call (`aud: f3`, the user's id, role and houses; role `service` for background work) with the platform `JWT_SECRET` (`app/gateways/actor.py`). F3 accepts it next to its own tokens (`safenest-f3/backend/app/auth.py`) and scopes every query by it. F3's own e-mail login is off when `JWT_SECRET` is set | The paper names the role but no token format |
+| Field names | F1 3.8.5: `time`, `acknowledgedBy`, `resolvedAt`; F3 L1/L2: `createdAt`, `ackBy`, `history` | The F3 gateway (`f3_alert` in `app/gateways/neighbors.py`) adds F1's names and builds F1's timeline from F3's history; F3's fields stay in the answer | Both papers are binding for their own component |
+| Alert actions | F1 Table 23 (who may act); F3 Table 45 (which transition) | F1 checks Table 23, then sends L3 `{action, version}`. Where Table 23 lets staff resolve or dismiss an alert that Table 45 only allows after acknowledgement, F1 first acknowledges it in the staff member's name (`f3_steps`). A stale version gives 409 "Someone else changed this alert" | The two tables differ; this honours both |
+| Escalated status | F1 Tables 21/23 know new, notified, acknowledged | `escalated` (F3 Table 45) counts as open and unacknowledged: red/yellow color, acknowledge allowed | Otherwise an escalated emergency would look closed (a false green) |
+| Hidden alerts | Table 23 R6: hide | F3 answers 403 for another house's alert; the gateway turns it into 404 | Do not reveal that the alert exists |
+| L1 limits | L1: one value per filter, `size` ≤ 200 | For several statuses, a room, open-only or pages over 200 the gateway reads all L1 pages and filters in F1 (at most 20 000 alerts) | F1's pages and charts need these filters |
+| Audio clip | P15 signed link, 5 min | F3's signed `clipUrl` is served through F1 at `GET /api/v1/alerts/{id}/clip?token=` (no session; F3 checks the token) | The browser talks only to F1 |
+| Live alerts | Table 39: `alert.created`/`alert.updated` on `evt:house:{id}` | F3 publishes them on Redis when `REDIS_URL` is set (`safenest-f3/backend/app/ws.py`); merges and status changes are `alert.updated` | F1's live bridge already listens there |
+| Shared seed | — | `make seed` writes F1's homes, rooms, devices, contacts and 30-day alert history to a shared volume; F3 loads it (`SEED_FILE`) and adds the care center as each home's last contact | Both components must know the same homes |
+| Simulator | — | In Docker `make scenario/alert/simulate` send sound events (F3.1) to F3 `/events`; F3's classifier and rules decide the alert. With the real F3 a cough is *safety* (F3 Table 43), so the home turns yellow | The alert monitor owns detection |
+| F3 storage | Table 40: F3 persists through F4 (P10, P24, P25) | F3 keeps its own SQLite. New alerts are therefore not in the F4 stub's event store, so charts older than the live window come from the seeded history | Kept for now (user decision); P24 exists in the real F4 for a later step |
+| Care-center link | F3 L2 "link" role | F1's `/a/:token` page is unchanged; F3's escalation link still points at F3's own page | Wiring F3's link into F1's page is planned with the F3 screens (M4) |
+| F3 scenario buttons | — | F3's own Operations scenarios use its demo device `D-210`, which does not exist with the platform seed | To be fixed when F3's Operations screen is rebuilt (M4) |

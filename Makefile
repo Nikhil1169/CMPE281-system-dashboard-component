@@ -2,6 +2,10 @@
 .PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e test-f3 test-f4 alert offline scenario simulate logs screenshots
 
 STUBS_URL ?= http://localhost:9000
+# In Docker the simulator sends sound events to the real alert monitor; with make dev (other STUBS_URL) it uses the stub
+F3_URL ?= $(if $(filter http://localhost:9000,$(STUBS_URL)),http://localhost:8003,)
+JWT_SECRET ?= change-me-in-production
+SIM = STUBS_URL=$(STUBS_URL) F3_URL=$(F3_URL) JWT_SECRET=$(JWT_SECRET)
 help:
 	@echo "make install    install backend (uv) and frontend (pnpm) dependencies"
 	@echo "make demo       docker compose up (F1 dashboard+web, F3 :8003, F4 :8004, databases) + seed data -> http://localhost:8080"
@@ -74,16 +78,16 @@ test-f4:   # needs the Docker stack (make demo)
 
 # ---------- live demo helpers (STUBS_URL=http://localhost:8000/stubs for make dev) ----------
 scenario:
-	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate scenario
+	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate scenario
 
 alert:
-	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate alert --house H-1042 --room Kitchen --type glass_break
+	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate alert --house H-1042 --room Kitchen --type glass_break
 
 offline:
-	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate device --house H-1002 --state offline --minutes-ago 15
+	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate device --house H-1002 --state offline --minutes-ago 15
 
 simulate:
-	cd safenest-f1/backend && STUBS_URL=$(STUBS_URL) uv run python -m scripts.simulate run --rate 6
+	cd safenest-f1/backend && $(SIM) uv run python -m scripts.simulate run --rate 6
 
 record:
-	cd safenest-f1/frontend && WEB=$${WEB:-http://localhost:8080} STUBS_URL=$(STUBS_URL) node scripts/record_live_alert.mjs
+	cd safenest-f1/frontend && WEB=$${WEB:-http://localhost:8080} $(SIM) node scripts/record_live_alert.mjs

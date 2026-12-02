@@ -55,6 +55,7 @@ printf "%-46s %s\n" "Decision tables (Tables 21-25) + access matrix" "$(count 't
 printf "%-46s %s\n" "Backend functions (Table 17)" "$(count 'test_functions.py::.* PASSED') passed"
 printf "%-46s %s\n" "API contract, every endpoint (Tables 7-9)" "$(count 'test_api_contract.py::.* PASSED') passed"
 printf "%-46s %s\n" "WebSocket live channel (Table 10)" "$(count 'test_websocket.py::.* PASSED') passed"
+printf "%-46s %s\n" "F3 integration (Tables 23 x 45, L1-L10)" "$(count 'test_f3_integration.py::.* PASSED') passed"
 printf "%-46s %s\n" "Backend total" "$be_line   coverage ${be_cov:-n/a}"
 printf "%-46s %s\n" "Frontend components (Vitest)" "$fe_line   coverage ${fe_cov:-n/a}"
 printf "%-46s %s\n" "End-to-end main scenario (Playwright)" "$e2e_line   ${live_ms}"

@@ -1,8 +1,9 @@
 # SafeNest platform: F1 System Dashboard + F3 Alert Monitor + F4 Data Management in one stack.
 # F2 (device manager) is not shared yet; F1's stub stands in for it behind F2_URL.
 # Ports follow paper Table 52 where the services allow it: alert service 8003, data service 8004.
-# Until milestones M2/M3 rewire the gateways, the dashboard still talks to its stubs (F2_URL / F3_URL / F4_URL);
-# the real F3 and F4 run next to it and can be used directly on :8003 and :8004.
+# The dashboard talks to the real alert monitor (F3_URL). F2 and F4 are still F1's stubs until M3 (F4) and until
+# the device manager is shared (F2). The real F4 runs next to it on :8004.
+# One JWT_SECRET for the platform: the dashboard signs short-lived service tokens with it (aud f3 / f4).
 services:
   # ---------- shared ----------
   redis:
@@ -48,9 +49,15 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       DATABASE_URL: sqlite:////app/data/safenest.db
       ENABLE_CLOUD_DEPLOY: "false"
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}   # accepts the dashboard's service tokens
+      REDIS_URL: redis://redis:6379/0                      # alert.created / alert.updated on evt:house:{id}
+      SEED_FILE: /seed/platform_seed.json                  # the same homes as the dashboard (written by stubs)
     extra_hosts: ["host.docker.internal:host-gateway"]
-    volumes: [f3data:/app/data]
+    volumes: [f3data:/app/data, "seed:/seed:ro"]
     ports: ["8003:8000"]
+    depends_on:
+      redis: { condition: service_healthy }
+      stubs: { condition: service_started }
 
   # ---------- F1 system dashboard (Nikhil Raj Singh) ----------
   # Database of F1's neighbor stubs (F2 now; F3/F4 stubs until M2/M3).
@@ -71,6 +78,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       MEDIA_DIR: /data/media
+      PLATFORM_SEED_FILE: /data/seed/platform_seed.json   # the seed also writes the homes for F3
+    volumes: ["seed:/data/seed"]
     ports: ["9000:9000"]   # exposed so the simulator can push events (make scenario)
     depends_on:
       stubs-db: { condition: service_healthy }
@@ -81,7 +90,7 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers
     environment:
       F2_URL: http://stubs:9000/f2
-      F3_URL: http://stubs:9000/f3
+      F3_URL: http://f3:8000                 # real alert monitor (stub: http://stubs:9000/f3)
       F4_URL: http://stubs:9000/f4
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
@@ -94,6 +103,7 @@ services:
     depends_on:
       redis: { condition: service_healthy }
       stubs: { condition: service_started }
+      f3: { condition: service_started }
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/v1/health')"], interval: 5s, retries: 20 }
 
   # Web client: React build served by Nginx, which proxies /api and /ws to the dashboard service
@@ -108,3 +118,4 @@ volumes:
   f4pgdata:
   mongodata:
   f3data:
+  seed:          # platform seed file shared by stubs (writer) and F3 (reader)
