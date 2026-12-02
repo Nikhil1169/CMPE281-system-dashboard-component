@@ -19,7 +19,7 @@ import { HousePicker, useHouseChoice } from "@/components/HousePicker";
 import { BucketBars, ChartTable, DistributionPie, TrendLine, bucketLabel } from "@/components/charts/AlertCharts";
 import { ErrorState } from "@/pages/Forbidden";
 
-const OPEN = "new,notified,acknowledged";
+const OPEN = "new,notified,escalated,acknowledged";
 
 export default function AlertsPage() {
   const [sp, setSp] = useSearchParams();

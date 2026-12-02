@@ -313,11 +313,21 @@ async def get_alert(alert_id: str, user: User = Depends(current_user)):
     rooms = {r["roomId"]: r["name"] for r in await gateways().f4.rooms(a["houseId"])}
     a["room"] = rooms.get(a["roomId"], a["roomId"])
     a["allowed"] = allowed_actions(user.role, True, a["status"])
-    a["clipUrl"] = f"/api/v1/media{a['clipUrl'][len('/media'):]}" if a.get("clipUrl") else None
     a["snapshotUrl"] = f"/api/v1/media{a['snapshotUrl'][len('/media'):]}" if a.get("snapshotUrl") else None
     house = await gateways().f4.house(a["houseId"])
     a["houseName"], a["address"] = house["name"], house["address"]
     return a
+
+
+@router.get("/alerts/{alert_id}/clip")
+async def alert_clip(alert_id: str, token: str = Query(..., max_length=512)):
+    """The alert's audio clip, streamed from F3. No session needed: F3 checks its signed token (5 minutes),
+    and the browser still talks only to the dashboard."""
+    r = await gateways().f3.clip(alert_id, token)
+    if r.status_code != 200:
+        raise ApiError(404 if r.status_code == 404 else 403, "The clip link has expired. Reload the alert.")
+    return Response(content=r.content, media_type=r.headers.get("content-type", "audio/wav"),
+                    headers={"Cache-Control": "private, max-age=300"})
 
 
 class AlertAction(BaseModel):

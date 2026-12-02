@@ -9,6 +9,8 @@ Demo users (password SafeNest2026! for all):
   dev@safenest.io      device team, 24 assigned homes      -> lands on City map
   staff@safenest.io    cloud service staff, all homes      -> lands on Operations
 """
+import json
+import os
 import random
 import sys
 from datetime import datetime, timedelta, timezone
@@ -199,7 +201,34 @@ def seed(reset: bool = False):
         c.execute(insert(db.subscriptions), subs)
         for i in range(0, len(alerts), 1000):
             c.execute(insert(db.alerts), alerts[i:i + 1000])
+    export_platform_seed(houses, rooms, devices, contacts, alerts)
     return {"houses": len(houses), "rooms": len(rooms), "devices": len(devices), "alerts": len(alerts), "users": len(users)}
+
+
+def export_platform_seed(houses, rooms, devices, contacts, alerts):
+    """Write the same homes for the real alert monitor (F3), so both components share houses, rooms, devices,
+    contacts and the alert history (its SEED_FILE). Only when PLATFORM_SEED_FILE is set (Docker: a shared volume)."""
+    path = os.environ.get("PLATFORM_SEED_FILE")
+    if not path:
+        return
+    data = {
+        "houses": [{"houseId": h["house_id"], "name": h["name"], "timezone": h.get("timezone", "America/Los_Angeles")}
+                   for h in houses],
+        "rooms": [{"roomId": r["room_id"], "houseId": r["house_id"], "name": r["name"]} for r in rooms],
+        "devices": [{"deviceId": d["device_id"], "houseId": d["house_id"], "roomId": d["room_id"], "type": d["type"],
+                     "state": d["state"], "lastSeen": d.get("last_seen")} for d in devices],
+        "contacts": [{"houseId": c["house_id"], "name": c["name"], "phone": c.get("phone", ""),
+                      "email": c.get("email", ""), "priority": c.get("priority", 9)} for c in contacts],
+        "alerts": [{"alertId": a["alert_id"], "houseId": a["house_id"], "roomId": a["room_id"], "type": a["type"],
+                    "severity": a["severity"], "status": a["status"], "createdAt": a["time"],
+                    "updatedAt": a.get("resolved_at") or a["time"], "confidence": a.get("confidence"),
+                    "ackBy": a.get("acknowledged_by")} for a in alerts],
+    }
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
 
 
 def seed_if_empty():

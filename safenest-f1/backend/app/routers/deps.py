@@ -2,6 +2,7 @@
 from fastapi import Depends, Request
 
 from app.errors import ApiError
+from app.gateways.actor import current_actor
 from app.gateways.neighbors import gateways
 from app.infra.limits import user_rate
 from app.rules.access_policy import AccessPolicy, User
@@ -15,6 +16,7 @@ async def current_user(request: Request) -> User:
     user, payload = await auth_service.session_user(h[7:])
     request.state.token = payload
     request.state.user = user
+    current_actor.set(user)        # the gateways call the neighbors on behalf of this user
     await user_rate(user.id)
     return user
 

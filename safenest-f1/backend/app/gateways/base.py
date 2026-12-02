@@ -65,6 +65,9 @@ class Gateway:
             raise NeighborDown(f"{self.name} circuit open")
         tries = 2 if method == "GET" else 1
         last: Exception | None = None
+        auth = self.auth_headers()
+        if auth:
+            kw["headers"] = {**auth, **(kw.get("headers") or {})}
         for _ in range(tries):
             try:
                 r = await self.http.request(method, path, **kw)
@@ -76,11 +79,18 @@ class Gateway:
                 continue
             self.breaker.record_success()
             if r.status_code >= 400:
-                detail = r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else r.text
+                detail = r.text
+                if r.headers.get("content-type", "").startswith("application/json"):
+                    body = r.json()      # FastAPI {"detail": ...}; the alert monitor {"error", "message"}
+                    detail = (body.get("detail") or body.get("message") or detail) if isinstance(body, dict) else detail
                 raise ApiError(r.status_code, f"{self.name}: {detail}")
             return r.json() if r.content else None
         self.breaker.record_failure()
         raise NeighborDown(str(last))
+
+    def auth_headers(self) -> dict:
+        """Headers that identify the caller to the neighbor (none by default)."""
+        return {}
 
     async def up(self) -> bool:
         try:

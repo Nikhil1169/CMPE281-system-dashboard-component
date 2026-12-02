@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir "fastapi==0.115.6" "uvicorn[standard]==0.32.1" "p
 COPY app ./app
 COPY stubs ./stubs
 COPY scripts ./scripts
-RUN mkdir -p /data/files /data/media && useradd -r -u 1001 safenest && chown -R safenest /data /srv
+RUN mkdir -p /data/files /data/media /data/seed && useradd -r -u 1001 safenest && chown -R safenest /data /srv
 USER safenest
 EXPOSE 8000 9000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

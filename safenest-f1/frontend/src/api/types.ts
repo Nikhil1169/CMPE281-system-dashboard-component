@@ -2,7 +2,7 @@
 export type Role = "owner" | "device_team" | "staff";
 export type Status = "red" | "yellow" | "green" | "gray";
 export type Severity = "emergency" | "security" | "safety" | "info";
-export type AlertStatus = "new" | "notified" | "acknowledged" | "resolved" | "false_alarm";
+export type AlertStatus = "new" | "notified" | "escalated" | "acknowledged" | "resolved" | "false_alarm";
 
 export interface User { id: string; name: string; email?: string; role: Role; houseIds: string[] }
 export interface MenuItem { key: string; label: string; path: string }

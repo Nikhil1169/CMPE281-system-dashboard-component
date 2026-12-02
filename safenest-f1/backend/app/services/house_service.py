@@ -9,7 +9,7 @@ from app.gateways.base import NeighborDown
 from app.gateways.neighbors import gateways
 from app.infra.cache import cache
 from app.rules.access_policy import AccessPolicy, User
-from app.rules.alert_actions import ACTION_TO_STATUS, allowed_actions
+from app.rules.alert_actions import ACTION_TO_STATUS, allowed_actions, f3_steps
 from app.rules.room_rule import camera_locked, check_room_profile
 from app.rules.status_rule import StatusRule, is_open
 
@@ -37,9 +37,8 @@ class HouseService:
     async def floorplan(self, house_id: str, floor: int = 1) -> dict:
         gw = gateways()
         rooms_all, devices, alerts = await asyncio.gather(
-            gw.f4.rooms(house_id), _safe(gw.f2.devices(house_id)),
-            _safe(gw.f3.alerts({"houseId": house_id, "open": "true", "size": 500})))
-        alert_items = alerts["items"] if alerts else None
+            gw.f4.rooms(house_id), _safe(gw.f2.devices(house_id)), _safe(gw.f3.open_alerts([house_id])))
+        alert_items = alerts.get(house_id, []) if alerts is not None else None
         floors = sorted({r["floor"] for r in rooms_all}) or [1]
         rooms = []
         for r in [r for r in rooms_all if r["floor"] == floor]:
@@ -142,7 +141,14 @@ class HouseService:
         if not allowed[action]:
             raise ApiError(403, f"You may not {action.replace('_', ' ')} this alert now.",
                            {"allowed": [k for k, v in allowed.items() if v and k != "hide"]})
-        res = await gateways().f3.patch_alert(alert_id, ACTION_TO_STATUS[action], user.name)
+        res = a
+        for step in f3_steps(action, a["status"]):     # Table 23 (who may) within Table 45 (which transition)
+            try:
+                res = await gateways().f3.patch_alert(alert_id, step, res["version"])
+            except ApiError as e:
+                if e.status == 409:
+                    raise ApiError(409, "Someone else changed this alert just now. Reload it and try again.")
+                raise
         await cache.drop(f"cache:own:{a['houseId']}")
         await gateways().f4.audit(user.id, f"alert.{action}", alert_id)
         res["allowed"] = allowed_actions(user.role, True, res["status"])

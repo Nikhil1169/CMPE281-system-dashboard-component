@@ -6,7 +6,7 @@ R5 known device offline > 10 min -> yellow; R6 -> green.
 """
 from datetime import datetime, timezone
 
-OPEN_STATUSES = {"new", "notified", "acknowledged"}
+OPEN_STATUSES = {"new", "notified", "escalated", "acknowledged"}   # Table 45: escalated is still open
 SEVERITY_RANK = {"emergency": 4, "security": 3, "safety": 2, "info": 1}
 
 

@@ -365,10 +365,11 @@ class TestPassThrough:
     def test_alert_detail_and_signed_clip(self, client, owner):
         a = client.get(f"{API}/alerts", headers=owner, params={"size": 1}).json()["items"][0]
         d = client.get(f"{API}/alerts/{a['alertId']}", headers=owner).json()
-        assert d["clipUrl"].startswith("/api/v1/media/clip.wav?exp=") and d["room"] and d["timeline"]
+        # F3's signed clip link (L2, 5 minutes) is served through the dashboard, without a session
+        assert d["clipUrl"].startswith(f"/api/v1/alerts/{a['alertId']}/clip?token=") and d["room"] and d["timeline"]
         clip = client.get(d["clipUrl"])
         assert clip.status_code == 200 and clip.content[:4] == b"RIFF"
-        assert client.get(d["clipUrl"].replace("sig=", "sig=x")).status_code == 403
+        assert client.get(d["clipUrl"].replace("token=", "token=9")).status_code == 403
 
     def test_system_health_staff_only(self, client, staff, owner):
         b = client.get(f"{API}/system/health", headers=staff).json()

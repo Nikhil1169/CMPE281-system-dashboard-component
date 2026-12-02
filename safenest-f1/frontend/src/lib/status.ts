@@ -48,7 +48,7 @@ function hash(s: string) { let h = 0; for (const c of s) h = (h * 31 + c.charCod
 export const labelOf = (k: string) => k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
 export const ALERT_STATUS_WORD: Record<string, string> = {
-  new: "New", notified: "New", acknowledged: "Acknowledged", resolved: "Resolved", false_alarm: "False alarm",
+  new: "New", notified: "New", escalated: "Escalated", acknowledged: "Acknowledged", resolved: "Resolved", false_alarm: "False alarm",
 };
 
 export function timeAgo(iso?: string | null): string {

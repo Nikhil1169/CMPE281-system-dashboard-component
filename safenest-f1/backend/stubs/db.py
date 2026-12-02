@@ -88,7 +88,8 @@ alerts = Table("alerts", md,
                Column("room_id", String), Column("type", String), Column("severity", String),
                Column("status", String, index=True), Column("time", String, index=True),
                Column("confidence", Float), Column("acknowledged_by", String, nullable=True),
-               Column("resolved_at", String, nullable=True), Column("updated_by", String, nullable=True))
+               Column("resolved_at", String, nullable=True), Column("updated_by", String, nullable=True),
+               Column("version", Integer, default=1))
 
 alert_rules = Table("alert_rules", md,
                     Column("house_id", String, primary_key=True), Column("rules", JSON))

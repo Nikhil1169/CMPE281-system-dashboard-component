@@ -6,12 +6,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Mic, Video, Waves } from "lucide-react";
 import { ApiClient, ApiError } from "@/api/ApiClient";
-import type { Prefs } from "@/api/types";
+import type { Prefs, Severity } from "@/api/types";
 import { useAlertRules, useBilling, useContacts, useMe, usePrefs, useSubscriptions } from "@/hooks/api";
 import { Button, Card, CardHeader, Field, Notice, PageHeader, Segmented, Select, Skeleton, Switch } from "@/components/ui";
 import { Page } from "@/components/motion";
 import { HousePicker, useHouseChoice } from "@/components/HousePicker";
 import { applyTheme } from "@/lib/theme";
+import { SeverityBadge } from "@/components/status/StatusShape";
 import { labelOf } from "@/lib/status";
 
 type Tab = "subscriptions" | "contacts" | "billing" | "rules" | "preferences";
@@ -138,23 +139,119 @@ function BillingTab({ houseId }: { houseId: string }) {
   );
 }
 
+// Alert rules come from the alert monitor (F3, paper L6/L7): one rule per sound, a version for safe saving,
+// and F3's service limits (emergency rules stay on, at most 5 minutes to acknowledge, confidence at least 50%).
+interface AlertRule { label: string; severity: Severity; enabled: boolean; minConfidence: number; channels: string[]; ackTimeoutSec: number }
+interface RuleSet { version: number; quietStart: string; quietEnd: string; quietHoursEnabled: boolean; rules: AlertRule[] }
+const CHANNELS: [string, string][] = [["push", "Push"], ["sms", "SMS"], ["email", "E-mail"]];
+const CONFIDENCE = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95];
+const WAIT_SEC = [60, 120, 180, 300, 600, 900, 1800];
+const minutes = (s: number) => `${s / 60} min`;
+
 function Rules({ houseId }: { houseId: string }) {
   const qc = useQueryClient();
   const { data } = useAlertRules(houseId);
-  const [r, setR] = React.useState<any>(null);
-  React.useEffect(() => { if (data) setR(data); }, [data]);
-  if (!r) return <Skeleton className="h-48" />;
-  const chans = ["push", "email", "sms"];
-  const toggle = (k: string, c: string) => setR({ ...r, [k]: r[k].includes(c) ? r[k].filter((x: string) => x !== c) : [...r[k], c] });
+  const [r, setR] = React.useState<RuleSet | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => { if (data) { setR(data as unknown as RuleSet); setErr(null); } }, [data]);
+  if (!r) return <Skeleton className="h-96" />;
+  const setRule = (i: number, patch: Partial<AlertRule>) => setR({ ...r, rules: r.rules.map((x, k) => k === i ? { ...x, ...patch } : x) });
+  const save = async () => {
+    setSaving(true); setErr(null);
+    try {
+      const saved = await ApiClient.put<RuleSet>(`/houses/${houseId}/alert-rules`, r);
+      setR(saved);
+      qc.setQueryData(["rules", houseId], saved);
+      toast.success("Alert rules saved");
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message.replace(/^F3 alert monitor: /, "") : "Could not save the rules";
+      setErr(e instanceof ApiError && e.status === 409 ? `${msg} The latest rules are loaded now.` : msg);
+      if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["rules", houseId] });
+    } finally { setSaving(false); }
+  };
   return (
     <Card>
-      <CardHeader title="Alert rules" subtitle="How the alert monitor tells your contacts." />
-      <div className="space-y-4 px-5 pb-5">
-        {[["notifyEmergency", "Emergency alerts"], ["notifySecurity", "Security alerts"], ["notifySafety", "Safety alerts"]].map(([k, label]) => (
-          <div key={k} className="flex flex-wrap items-center justify-between gap-3"><span className="text-[15px] text-ink">{label}</span>
-            <div className="flex gap-4">{chans.map((c) => <label key={c} className="flex items-center gap-2 text-sm"><Switch label={`${label} by ${c}`} checked={r[k]?.includes(c)} onCheckedChange={() => toggle(k, c)} />{c.toUpperCase()}</label>)}</div></div>
-        ))}
-        <div className="flex justify-end"><Button onClick={async () => { await ApiClient.put(`/houses/${houseId}/alert-rules`, r); toast.success("Alert rules saved"); qc.invalidateQueries({ queryKey: ["rules", houseId] }); }}>Save rules</Button></div>
+      <CardHeader title="Alert rules" subtitle="Which sounds become alerts, and how the alert monitor tells your contacts." />
+      <div className="space-y-6 px-5 pb-5">
+        <section aria-labelledby="quiet-h" className="space-y-3 pt-2">
+          <div className="flex items-start gap-3">
+            <Switch label="Quiet hours" checked={r.quietHoursEnabled} onCheckedChange={(v) => setR({ ...r, quietHoursEnabled: v })} />
+            <div>
+              <h3 id="quiet-h" className="text-[15px] font-semibold text-ink">Quiet hours</h3>
+              <p className="text-sm text-muted">Safety and info alerts are not sent in this window. Emergency and security alerts always go out.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-4 pl-[60px]">
+            <Field label="From" htmlFor="qs"><input id="qs" type="time" disabled={!r.quietHoursEnabled} value={r.quietStart} onChange={(e) => setR({ ...r, quietStart: e.target.value })}
+              className="h-11 w-36 rounded-lg border border-hairline-strong bg-surface px-3 text-base text-ink tabular-nums outline-none focus:border-accent focus:ring-3 focus:ring-accent/15 disabled:opacity-50" /></Field>
+            <Field label="Until" htmlFor="qe"><input id="qe" type="time" disabled={!r.quietHoursEnabled} value={r.quietEnd} onChange={(e) => setR({ ...r, quietEnd: e.target.value })}
+              className="h-11 w-36 rounded-lg border border-hairline-strong bg-surface px-3 text-base text-ink tabular-nums outline-none focus:border-accent focus:ring-3 focus:ring-accent/15 disabled:opacity-50" /></Field>
+          </div>
+        </section>
+        <section aria-labelledby="rules-h" className="space-y-2">
+          <h3 id="rules-h" className="text-[15px] font-semibold text-ink">Sounds</h3>
+          <div className="-mx-5 overflow-x-auto">
+            <table className="w-full min-w-[860px] text-left text-[15px]">
+              <thead className="border-y border-hairline bg-surface-2 text-sm text-muted">
+                <tr>
+                  <th scope="col" className="px-5 py-2.5 font-medium">Sound</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Severity</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">On</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Tell contacts by</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Alert when at least</th>
+                  <th scope="col" className="px-5 py-2.5 font-medium">Next contact after</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {r.rules.map((x, i) => {
+                  const emergency = x.severity === "emergency";
+                  const name = labelOf(x.label);
+                  return (
+                    <tr key={x.label} className={x.enabled ? "" : "text-muted"}>
+                      <th scope="row" className="px-5 py-3 font-medium text-ink">{name}</th>
+                      <td className="px-3 py-3"><SeverityBadge severity={x.severity} /></td>
+                      <td className="px-3 py-3">
+                        <Switch label={emergency ? `${name}: emergency sounds are always on` : `${name} on`} checked={x.enabled} disabled={emergency}
+                          onCheckedChange={(v) => setRule(i, { enabled: v })} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex gap-1.5" role="group" aria-label={`${name}: channels`}>
+                          {CHANNELS.map(([c, word]) => {
+                            const on = x.channels.includes(c);
+                            return (
+                              <button key={c} type="button" aria-pressed={on} disabled={!x.enabled}
+                                onClick={() => setRule(i, { channels: on ? x.channels.filter((y) => y !== c) : [...x.channels, c] })}
+                                className={"h-11 min-w-[64px] rounded-lg border px-3 text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 " +
+                                  (on ? "border-accent bg-accent-soft text-accent-deep" : "border-hairline-strong bg-surface text-muted hover:text-ink")}>
+                                {word}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Select aria-label={`${name}: lowest confidence`} disabled={!x.enabled} value={x.minConfidence} className="w-36 tabular-nums"
+                          onChange={(e) => setRule(i, { minConfidence: Number(e.target.value) })}>
+                          {CONFIDENCE.map((c) => <option key={c} value={c}>{Math.round(c * 100)}% sure</option>)}
+                        </Select>
+                      </td>
+                      <td className="px-5 py-3">
+                        <Select aria-label={`${name}: wait before the next contact`} disabled={!x.enabled} value={x.ackTimeoutSec} className="w-32 tabular-nums"
+                          onChange={(e) => setRule(i, { ackTimeoutSec: Number(e.target.value) })}>
+                          {WAIT_SEC.filter((s) => !emergency || s <= 300).map((s) => <option key={s} value={s}>{minutes(s)}</option>)}
+                        </Select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-muted">If nobody acknowledges an alert in time, the alert monitor tells the next contact, and then the care center. Emergency sounds are always on and wait at most 5 minutes.</p>
+        </section>
+        {err && <Notice tone="error">{err}</Notice>}
+        <div className="flex justify-end"><Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save rules"}</Button></div>
       </div>
     </Card>
   );

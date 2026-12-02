@@ -197,7 +197,7 @@ function StatusGlyph({ status }: { status: Status }) {
 function RoomPanel({ houseId, room, devices, canDevices, onClose, onAdd, onEdit, onDelete }: {
   houseId: string; room: Room; devices: Device[]; canDevices: boolean; onClose: () => void; onAdd: () => void; onEdit: (d: Device) => void; onDelete: (d: Device) => void;
 }) {
-  const { data: alerts } = useAlerts({ houseId, roomId: room.roomId, status: "new,notified,acknowledged", size: 10 });
+  const { data: alerts } = useAlerts({ houseId, roomId: room.roomId, status: "new,notified,escalated,acknowledged", size: 10 });
   const test = async (d: Device) => {
     try {
       const r = await ApiClient.post<{ ok: boolean; signalDbm: number; latencyMs: number }>(`/devices/${d.deviceId}/wifi-test`);

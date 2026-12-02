@@ -52,6 +52,8 @@ def device_api(r) -> dict:
 
 
 def alert_api(r) -> dict:
+    """An alert in the alert monitor's shape (paper Table 38, L1/L2; the real F3 answers the same)."""
     return {"alertId": r.alert_id, "houseId": r.house_id, "roomId": r.room_id, "type": r.type,
-            "severity": r.severity, "status": r.status, "time": r.time, "confidence": r.confidence,
-            "acknowledgedBy": r.acknowledged_by, "resolvedAt": r.resolved_at}
+            "severity": r.severity, "status": r.status, "count": 1, "confidence": r.confidence,
+            "ackBy": r.acknowledged_by, "version": r.version or 1, "createdAt": r.time,
+            "updatedAt": r.resolved_at or r.time}

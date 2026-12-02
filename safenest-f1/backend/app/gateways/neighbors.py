@@ -2,6 +2,8 @@
 import asyncio
 
 from app.config import settings
+from app.errors import ApiError
+from app.gateways.actor import service_token
 from app.gateways.base import Gateway
 
 
@@ -39,31 +41,110 @@ class F2Gateway(Gateway):
         return await self.call("POST", f"/devices/{device_id}/wifi-test")
 
 
+# Alert statuses (paper Table 45). "escalated" is open and not yet acknowledged.
+F3_OPEN = {"new", "notified", "escalated", "acknowledged"}
+F3_CLOSED = {"resolved", "false_alarm"}
+F3_PAGE_MAX = 200          # L1 page size limit of the alert monitor
+F3_SCAN_LIMIT = 20000      # at most this many alerts are scanned for a filter L1 does not have
+HISTORY_EVENT = {"create": "detected", "acknowledge": "acknowledged", "resolve": "resolved", "falseAlarm": "false_alarm",
+                 "escalate": "escalated", "auto_escalate": "escalated", "merge": "merged", "notify": "notified"}
+
+
+def f3_alert(a: dict) -> dict:
+    """F3's alert (Table 38: createdAt, ackBy, version, history) in the dashboard's terms (paper 3.8.5: time,
+    acknowledgedBy, resolvedAt; F1.10 timeline). F3's own fields are kept, so pages can show them too."""
+    a = dict(a)
+    a.setdefault("time", a.get("createdAt"))
+    a.setdefault("acknowledgedBy", a.get("ackBy"))
+    a.setdefault("resolvedAt", a.get("updatedAt") if a.get("status") in F3_CLOSED else None)
+    if "history" in a and "timeline" not in a:
+        by_ai = a.get("modelVersion") or "alert monitor"
+        steps = [{"ts": h["ts"], "event": HISTORY_EVENT.get(h["action"], h["action"]),
+                  "by": by_ai if h["action"] == "create" else (h.get("actor") or "system")} for h in a["history"]]
+        if not any(h["action"] == "create" for h in a["history"]):
+            steps.insert(0, {"ts": a["time"], "event": "detected", "by": by_ai})
+        a["timeline"] = steps
+    if a.get("clipUrl", "").startswith("/alerts/"):      # F3's signed clip link -> through the dashboard (P15)
+        a["clipUrl"] = "/api/v1" + a["clipUrl"]
+    return a
+
+
 class F3Gateway(Gateway):
-    """Alert tracking and monitor."""
-    name, prefix, health_path = "F3 alert monitor", "/f3", "/ai/models"
+    """Alert tracking and monitor (paper section IV, Table 38)."""
+    name, prefix, health_path = "F3 alert monitor", "/f3", "/health"
+
+    def auth_headers(self) -> dict:
+        return {"Authorization": f"Bearer {service_token('f3')}"}
 
     async def open_alerts(self, house_ids: list[str]) -> dict[str, list[dict]]:
-        """Open alerts grouped by house (Algorithm 2: F3.openAlerts(ids))."""
+        """Open alerts grouped by house (Algorithm 2: F3.openAlerts(ids)), through L5 GET /alerts/open."""
         out: dict[str, list[dict]] = {h: [] for h in house_ids}
         for i in range(0, len(house_ids), 200):
             chunk = house_ids[i:i + 200]
-            res = await self.call("GET", "/alerts", params={"houseIds": ",".join(chunk), "open": "true", "size": 5000})
+            res = await self.call("GET", "/alerts/open", params={"houseIds": ",".join(chunk)})
             for a in res["items"]:
-                out.setdefault(a["houseId"], []).append(a)
+                out.setdefault(a["houseId"], []).append(f3_alert(a))
         return out
 
     async def alerts(self, q: dict) -> dict:
-        return await self.call("GET", "/alerts", params={k: v for k, v in q.items() if v is not None})
+        """L1 search. L1 filters by one houseId, severity, type, status, from, to, with pages of at most 200.
+        The dashboard also needs several statuses, a room, open-only and bigger pages: for those the gateway
+        reads all L1 pages and filters here. The house scope comes from the service token, not from houseIds."""
+        q = {k: v for k, v in q.items() if v is not None and k != "houseIds"}
+        page, size = int(q.pop("page", 1)), int(q.pop("size", 50))
+        statuses = [s for s in str(q.pop("status", "")).split(",") if s]
+        if str(q.pop("open", "")).lower() == "true":
+            statuses = [s for s in statuses if s in F3_OPEN] or sorted(F3_OPEN)
+        room = q.pop("roomId", None)
+        if len(statuses) == 1:
+            q["status"] = statuses[0]
+        for k in ("severity", "type"):           # several values: filter here
+            if k in q and "," in str(q[k]):
+                q.pop(k)
+        local = len(statuses) > 1 or room or size > F3_PAGE_MAX or any(
+            "," in str(v) for v in (q.get("severity"), q.get("type")) if v)
+        if not local:
+            res = await self.call("GET", "/alerts", params={**q, "page": page, "size": size})
+            return {**res, "items": [f3_alert(a) for a in res["items"]]}
+        items: list[dict] = []
+        n = 1
+        while True:
+            res = await self.call("GET", "/alerts", params={**q, "page": n, "size": F3_PAGE_MAX})
+            items += res["items"]
+            if n * F3_PAGE_MAX >= res["total"] or len(items) >= F3_SCAN_LIMIT or not res["items"]:
+                break
+            n += 1
+        items = [f3_alert(a) for a in items if (not statuses or a["status"] in statuses)
+                 and (not room or a["roomId"] == room)]
+        return {"items": items[(page - 1) * size: page * size], "page": page, "size": size, "total": len(items)}
 
     async def alert(self, alert_id: str) -> dict:
-        return await self.call("GET", f"/alerts/{alert_id}")
+        """L2. F3 answers 403 for an alert of a house the caller may not see; the dashboard hides it (Table 23 R6)."""
+        try:
+            return f3_alert(await self.call("GET", f"/alerts/{alert_id}"))
+        except ApiError as e:
+            if e.status == 403:
+                raise ApiError(404, "Alert not found")
+            raise
 
-    async def patch_alert(self, alert_id: str, status: str, by: str) -> dict:
-        return await self.call("PATCH", f"/alerts/{alert_id}", json={"status": status, "by": by})
+    async def patch_alert(self, alert_id: str, action: str, version: int, note: str | None = None) -> dict:
+        """L3: action is acknowledge | resolve | falseAlarm; version is the one the caller last read (409 if stale)."""
+        body = {"action": action, "version": version}
+        if note:
+            body["note"] = note
+        return f3_alert(await self.call("PATCH", f"/alerts/{alert_id}", json=body))
+
+    async def clip(self, alert_id: str, token: str):
+        """The signed clip file (L2 clipUrl, valid 5 minutes); returns the raw httpx response."""
+        return await self.http.get(f"/alerts/{alert_id}/clip", params={"token": token})
 
     async def ai_models(self) -> dict:
-        return await self.call("GET", "/ai/models")
+        """L10, in the dashboard's terms (name, version, state, latencyMs, errorRate)."""
+        res = await self.call("GET", "/ai/models")
+        items = res["items"] if isinstance(res, dict) else res
+        return {"items": [{**m, "state": m.get("state") or m.get("status"),
+                           "latencyMs": m.get("latencyMs", m.get("avgLatencyMs")) or 0,
+                           "errorRate": m.get("errorRate") or 0} for m in items]}
 
     async def alert_rules(self, house_id: str) -> dict:
         return await self.call("GET", f"/houses/{house_id}/alert-rules")
