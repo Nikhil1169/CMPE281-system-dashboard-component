@@ -1,5 +1,8 @@
 # Deploying the dashboard on Amazon EC2
 
+> The whole platform (F1–F4) is deployed with the root [DEPLOY_EC2.md](../DEPLOY_EC2.md) and `scripts/ec2/`.
+> This page is the dashboard's own deployment from before the integration.
+
 The paper runs the dashboard service on EC2 behind a load balancer (3.1), one Docker image per service (Table 3).
 This repo ships the same images: `backend/Dockerfile` (dashboard service and, for the demo, the neighbor stubs)
 and `frontend/Dockerfile` (React build served by Nginx, which proxies `/api` and `/ws`).

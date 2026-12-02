@@ -1,0 +1,43 @@
+# EC2 override for the class demo: one small instance (t4g.small, 2 GB RAM + 2 GB swap), nothing paid besides it.
+#   docker compose -f docker-compose.yml -f docker-compose.ec2.yml up -d --no-build      (see safenest-f1/DEPLOY_EC2.md)
+# Images are built on the laptop and copied with docker save / docker load, so the instance never builds.
+# Only the web server is reachable from outside (port 80); every service port of the base file is closed.
+# Secrets (JWT_SECRET) and PUBLIC_URL come from .env on the instance, which is never committed.
+x-small: &small
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "2" } }
+# Healthchecks every 30 s once up (fast only while starting): mongosh and python checks every 3-5 s cost a t4g.small
+# most of its CPU credits.
+x-calm: &calm
+  healthcheck: { interval: 30s, start_period: 90s, start_interval: 3s }
+
+services:
+  redis: { <<: [*small, *calm], mem_limit: 64m }
+  postgres: { <<: [*small, *calm], mem_limit: 256m }
+  stubs-db: { <<: [*small, *calm], mem_limit: 160m }
+  mongo:
+    <<: [*small, *calm]
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 400m
+  f4: { <<: [*small, *calm], mem_limit: 256m, ports: !reset [] }
+  mosquitto: { <<: *small, mem_limit: 48m }
+  f2:
+    <<: [*small, *calm]
+    mem_limit: 192m
+    ports: !reset []
+    environment:
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?set MQTT_ADMIN_PASSWORD in .env}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:?set GATEWAY_SECRET in .env}
+  f2-sim: { <<: *small, mem_limit: 128m }
+  f3: { <<: [*small, *calm], mem_limit: 256m, ports: !reset [] }
+  stubs: { <<: *small, mem_limit: 256m, ports: !reset [] }
+  dashboard:
+    <<: [*small, *calm]
+    mem_limit: 320m
+    ports: !reset []
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  web:
+    <<: *small
+    mem_limit: 64m
+    ports: !override ["80:80"]
