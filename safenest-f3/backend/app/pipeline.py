@@ -264,7 +264,7 @@ async def _create_or_merge_alert(
         reason=event.reason or "",
         event=event,
     )
-    await hub.broadcast("alert", alert_dict(db, alert))
+    await hub.broadcast("alert", alert_dict(db, alert), kind="created")
     if alert.escalate_after:
         _schedule_escalation(alert.alert_id)
     return alert

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from app.database import SessionLocal, engine, init_db
 from app.models import (
     ActivityProfile,
     AiModel,
+    Alert,
     AlertRule,
     Contact,
     Device,
@@ -26,7 +28,7 @@ def seed(db: Session | None = None):
         db = SessionLocal()
         close = True
     try:
-        if db.query(User).count():
+        if db.query(House).count():
             return
         _load(db)
         db.commit()
@@ -51,6 +53,83 @@ def reset_and_seed():
 
 
 def _load(db: Session):
+    """Platform seed when SEED_FILE is set (shared houses with the dashboard), else the standalone demo."""
+    if settings.seed_file:
+        path = Path(settings.seed_file)
+        if path.exists():
+            _load_platform(db, json.loads(path.read_text()))
+            return
+    _load_demo(db)
+
+
+def _ts(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed.replace(tzinfo=None) - (parsed.utcoffset() or timedelta(0))
+
+
+def _load_platform(db: Session, data: dict):
+    """Houses, rooms, devices, contacts and alert history exported by the dashboard's seed (F1 stubs/seed.py).
+
+    No F3 users are created: in the platform, people sign in through the dashboard, which sends service
+    tokens (see auth.platform_user). Every house also gets the care center as its last contact (Table 44).
+    """
+    house_ids = [h["houseId"] for h in data["houses"]]
+    db.add_all(House(id=h["houseId"], name=h["name"], tz=h.get("timezone") or settings.house_tz) for h in data["houses"])
+    db.flush()
+    db.add_all(Room(id=r["roomId"], house_id=r["houseId"], name=r["name"]) for r in data["rooms"])
+    db.flush()
+    db.add_all(
+        Device(id=d["deviceId"], house_id=d["houseId"], room_id=d["roomId"], type=d["type"],
+               active=d.get("state") != "offline", last_seen=_ts(d.get("lastSeen")))
+        for d in data["devices"]
+    )
+    db.flush()
+    n = 0
+    by_house: dict[str, list[dict]] = {}
+    for c in data["contacts"]:
+        by_house.setdefault(c["houseId"], []).append(c)
+    for hid in house_ids:
+        ordered = sorted(by_house.get(hid, []), key=lambda c: c.get("priority", 9))
+        for prio, c in enumerate(ordered, start=1):
+            n += 1
+            db.add(Contact(id=f"C-{n}", house_id=hid, name=c["name"], priority=prio,
+                           phone=c.get("phone", ""), email=c.get("email", "")))
+        n += 1
+        db.add(Contact(id=f"C-{n}", house_id=hid, name="SafeNest Care Center", priority=len(ordered) + 1,
+                       phone="+15550999", email="care@safenest.local", is_care_center=True))
+    db.flush()
+    _add_rules(db, house_ids)
+    for a in data.get("alerts", []):
+        created = _ts(a["createdAt"])
+        db.add(Alert(alert_id=a["alertId"], house_id=a["houseId"], room_id=a["roomId"], type=a["type"],
+                     severity=a["severity"], status=a["status"], count=1, confidence=a.get("confidence") or 0,
+                     reason="Imported from the platform seed (history before this demo).",
+                     ack_by=a.get("ackBy"), created_at=created, updated_at=_ts(a.get("updatedAt")) or created))
+    _add_models(db)
+    if "H-1042" in house_ids:
+        _add_profiles(db, "H-1042")
+
+
+def _add_rules(db: Session, house_ids):
+    for hid in house_ids:
+        for r in DEFAULT_RULES:
+            db.add(
+                AlertRule(
+                    house_id=hid,
+                    label=r.label,
+                    enabled=r.enabled,
+                    severity=r.severity,
+                    min_confidence=r.min_confidence,
+                    high_mark=r.high_mark,
+                    channels=r.channels,
+                    ack_timeout_sec=r.ack_timeout_sec,
+                )
+            )
+
+
+def _load_demo(db: Session):
     h1 = House(
         id="H-1042",
         name="Lopez Home",
@@ -99,20 +178,7 @@ def _load(db: Session):
     db.add_all(contacts)
     db.flush()
 
-    for hid in ("H-1042", "H-2001"):
-        for r in DEFAULT_RULES:
-            db.add(
-                AlertRule(
-                    house_id=hid,
-                    label=r.label,
-                    enabled=r.enabled,
-                    severity=r.severity,
-                    min_confidence=r.min_confidence,
-                    high_mark=r.high_mark,
-                    channels=r.channels,
-                    ack_timeout_sec=r.ack_timeout_sec,
-                )
-            )
+    _add_rules(db, ("H-1042", "H-2001"))
 
     db.add_all(
         [
@@ -135,6 +201,11 @@ def _load(db: Session):
         ]
     )
 
+    _add_models(db)
+    _add_profiles(db, "H-1042")
+
+
+def _add_models(db: Session):
     m_a = AiModel(
         id="M-A",
         name="Llama 3.2 3B",
@@ -156,6 +227,8 @@ def _load(db: Session):
     )
     db.add_all([m_a, m_b])
 
+
+def _add_profiles(db: Session, house_id: str):
     # Activity profiles use the house-local calendar day.
     today = to_local(datetime.utcnow(), settings.house_tz).date()
     typical = [0, 0, 0, 0, 0, 1, 2, 4, 5, 4, 3, 4, 5, 3, 3, 4, 5, 6, 4, 3, 2, 1, 0, 0]
@@ -163,13 +236,13 @@ def _load(db: Session):
     for d in range(3, 17):
         day = today - timedelta(days=d)
         for hour, count in enumerate(typical):
-            db.add(ActivityProfile(house_id="H-1042", day=day.isoformat(), hour=hour, count=count, is_baseline=True))
+            db.add(ActivityProfile(house_id=house_id, day=day.isoformat(), hour=hour, count=count, is_baseline=True))
     # Yesterday and the day before: night-time activity, quiet days (routine changed, score > 0.8).
     inverted = [10 if c == 0 else 0 for c in typical]
     for d in (1, 2):
         day = today - timedelta(days=d)
         for hour, count in enumerate(inverted):
-            db.add(ActivityProfile(house_id="H-1042", day=day.isoformat(), hour=hour, count=count, is_baseline=False))
+            db.add(ActivityProfile(house_id=house_id, day=day.isoformat(), hour=hour, count=count, is_baseline=False))
     # Today starts empty; every ingested event adds to it.
 
 

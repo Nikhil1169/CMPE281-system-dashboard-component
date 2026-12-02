@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     offline_minutes: int = 10
     fast_forward_device: bool = True
     clip_secret: str = "safenest-demo-clip-secret"
+    # SafeNest platform integration (all off when empty, so the component still runs on its own):
+    jwt_secret: str = ""  # shared secret of the platform service tokens the dashboard (F1) sends
+    redis_url: str = ""  # publish alert.created / alert.updated on evt:house:{id} (Table 39)
+    seed_file: str = ""  # platform seed (houses, rooms, devices, contacts, alert history) exported by F1
     host: str = "0.0.0.0"
     port: int = 8000
 

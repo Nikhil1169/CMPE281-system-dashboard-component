@@ -99,6 +99,12 @@ def _page(items, page, size, total):
     return {"items": items, "page": page, "size": size, "total": total}
 
 
+def _standalone_only():
+    """Inside the SafeNest platform (JWT_SECRET set) people sign in through the dashboard, not here."""
+    if settings.jwt_secret:
+        raise AppError("forbidden", "Sign in through the SafeNest dashboard", 403)
+
+
 def _require_staff(user: User):
     if user.role != "staff":
         raise AppError("forbidden", "staff only", 403)
@@ -192,6 +198,7 @@ def features():
 
 @app.post("/auth/login")
 def login(body: LoginBody, db: Session = Depends(get_db)):
+    _standalone_only()
     user = db.query(User).filter(User.email == body.email).one_or_none()
     if not user:
         raise AppError("unauthorized", "Unknown user", 401)
@@ -206,6 +213,7 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
 
 @app.get("/auth/users")
 def users(db: Session = Depends(get_db)):
+    _standalone_only()
     return [{"email": u.email, "role": u.role, "name": u.name} for u in db.query(User).all()]
 
 
@@ -551,7 +559,7 @@ async def patterns_run(
         houseId = (house_ids_for(user) or [None])[0]
     alerts = run_patterns(db, houseId)
     for a in alerts:
-        await hub.broadcast("alert", alert_dict(db, a))
+        await hub.broadcast("alert", alert_dict(db, a), kind="created")
     return {"created": [alert_dict(db, a) for a in alerts]}
 
 
@@ -570,11 +578,12 @@ async def device_missed(
         raise AppError("not_found", "Unknown device", 404)
     assert_house_access(user, device.house_id)
     offline_since = _parse_iso(body.offlineSince) if body and body.offlineSince else None
+    started = datetime.utcnow()
     alert = mark_device_missed(
         db, device_id, fast_forward=settings.fast_forward_device and offline_since is None, offline_since=offline_since
     )
     if alert:
-        await hub.broadcast("alert", alert_dict(db, alert))
+        await hub.broadcast("alert", alert_dict(db, alert), kind="created" if alert.created_at >= started else "updated")
         return {"alert": alert_dict(db, alert)}
     return {"alert": None, "message": "not yet over offline threshold"}
 
