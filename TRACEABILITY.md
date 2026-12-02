@@ -1,7 +1,7 @@
 # Traceability: paper function → code → endpoint → test
 
 Paper: *SafeNest Detailed Component Design*, Part II System Dashboard (F1). Paths are relative to the repo root.
-Tests: `B:` = `safenest-f1/backend/tests/...` (pytest), `F:` = `safenest-f1/frontend/src/test/components.test.tsx` (Vitest), `E2E:` = `safenest-f1/frontend/e2e/main-scenario.spec.ts` (Playwright).
+Tests: `B:` = `safenest-f1/backend/tests/...` (pytest), `F:` = `safenest-f1/frontend/src/test/components.test.tsx` (Vitest), `FP:` = `safenest-f1/frontend/src/test/f3-pages.test.tsx` and `platform-pages.test.tsx` (Vitest page tests against a stubbed API, `src/test/pageHarness.tsx`), `E2E:` = `safenest-f1/frontend/e2e/main-scenario.spec.ts` (Playwright).
 
 ## Functions F1.1 – F1.16 (Table 1)
 
@@ -101,12 +101,14 @@ Rebuilt with the dashboard's components and DESIGN.md (F3 screens committed as K
 
 | Screen (menu) | Paper | Roles | Code | Test |
 |---|---|---|---|---|
-| Alert detail: what was heard, AI explanation, escalation countdown, escalate by hand, notification log | F3 L2, L4, L9 | countdown: owner and staff; escalate and notifications: staff (L4/L9 are staff) | `frontend/src/pages/f3/AlertInsights.tsx`; `app/routers/alert_monitor.py` | `B:contract/test_neighbor_screens.py` |
-| AI models (staff) | F3 L10, L11 | staff | `pages/f3/Models.tsx` | same |
-| Daily routine | F3 L8, Table 46 | owner (own homes), staff | `pages/f3/Routine.tsx` | same |
-| Simulator (staff) | F3 operations (the home gateway's stand-in) | staff | `pages/f3/Simulator.tsx` | same |
+| Alert detail: what was heard, AI explanation, escalation countdown, escalate by hand, notification log | F3 L2, L4, L9 | countdown: owner and staff; escalate and notifications: staff (L4/L9 are staff) | `frontend/src/pages/f3/AlertInsights.tsx`; `app/routers/alert_monitor.py` | `B:contract/test_neighbor_screens.py`; FP: AlertEvidence, AlertResponse (countdown, escalate body, notification log, closed alert) |
+| AI models (staff) | F3 L10, L11 | staff | `pages/f3/Models.tsx` | same; FP: evaluate, progress, evaluation details, deploy (active not offered), failed health check, roll back, 403 stops polling |
+| Daily routine | F3 L8, Table 46 | owner (own homes), staff | `pages/f3/Routine.tsx` | same; FP: limit is above 0.8 (0.80 = usual), < 7 days, table view, house choice, check opens the alert |
+| Simulator (staff) | F3 operations (the home gateway's stand-in) | staff | `pages/f3/Simulator.tsx` | same; FP: scenarios, follow switch, repeat event, custom sound body, AI outage, device missed, errors |
 | Care-center link | F3 Table 13 "link" | anyone with the link | `pages/AlertLink.tsx`, `app/routers/alert_link.py` | same |
-| Backups (staff) | F4 P18 | staff | `pages/Backups.tsx`, `app/routers/data_admin.py` | same |
+| Backups (staff) | F4 P18 | staff | `pages/Backups.tsx`, `app/routers/data_admin.py` | same; FP: job states as words, start, refusal, RESTORE guard, 403 stops polling |
 | System health: Databases card | F4 P17 | staff | `pages/SystemHealth.tsx` | live check |
+
+Phone bottom bar (paper 5.1, below 768 px): a role with more than five entries gets four plus **More**; FP checks the entries per role (`menu_for`), navigation, Escape and the current-page mark. Layout at 390 px is checked by `make audit` (`scripts/audit/platform_audit.mjs`), which Vitest cannot do.
 
 Notes: F3's own house-rules screen is replaced by Settings > Alert rules (M2). F4's restore is a recorded request in this demo (Krishna's service says so); backups are real `pg_dump` / `mongodump` runs. Escalation by hand is a secondary button, so the page keeps one main action (Acknowledge).

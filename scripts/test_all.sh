@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # make test: the component unit demo. Runs every suite, then prints one summary table.
 #   1. pytest   decision tables, backend functions, API contract (every endpoint), WebSocket live channel
-#   2. Vitest   frontend components
+#   2. Vitest   frontend components and pages
 #   3. Playwright end-to-end main scenario (starts its own backend :8001 and frontend :5174)
 #   4. F3 alert monitor pytest suite (mock classifier, temp SQLite; no Ollama needed)
 #   5. F4 data service pytest suite (needs the Docker stack: it runs inside the f4 image against Postgres/Mongo/Redis;
@@ -59,7 +59,7 @@ printf "%-46s %s\n" "F3 integration (Tables 23 x 45, L1-L10)" "$(count 'test_f3_
 printf "%-46s %s\n" "F4 integration (Table 53, adapters)" "$(count 'test_f4_integration.py::.* PASSED') passed"
 printf "%-46s %s\n" "F3/F4 screens (roles, escalate, links)" "$(count 'test_neighbor_screens.py::.* PASSED') passed"
 printf "%-46s %s\n" "Backend total" "$be_line   coverage ${be_cov:-n/a}"
-printf "%-46s %s\n" "Frontend components (Vitest)" "$fe_line   coverage ${fe_cov:-n/a}"
+printf "%-46s %s\n" "Frontend components + pages (Vitest)" "$fe_line   coverage ${fe_cov:-n/a}"
 printf "%-46s %s\n" "End-to-end main scenario (Playwright)" "$e2e_line   ${live_ms}"
 echo "${B}F3 Alert Monitor${N}"
 printf "%-46s %s\n" "Unit + integration (pytest)" "$f3_line   coverage ${f3_cov:-n/a}"
