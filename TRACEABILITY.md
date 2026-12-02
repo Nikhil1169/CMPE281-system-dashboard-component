@@ -46,12 +46,12 @@ Client: `CityMapPage`, `FloorMapPage`, `HouseSheetPage`, `RoomProfilePanel` (pag
 |---|---|---|---|
 | Chart rollups | MongoDB `stats_rollups` (3.8.3) | Real F4: MongoDB `stats_rollups`, as the paper says (`safenest-f4/service/app/routers/rollups.py`). The F4 stub (`make dev`, F1 tests) keeps them in a PostgreSQL table with the same document shape | The stub had no MongoDB |
 | Report/clip files | S3 signed URLs, 300 s | `STORAGE=disk` HMAC-signed links valid 300 s (`app/infra/storage.py`); `STORAGE=s3` gives real S3 presigned URLs | Local runs without AWS |
-| Batch reads | Algorithm 2 calls `F2.states(ids)`, `F3.openAlerts(ids)` | F2 stub `GET /devices/state?houseIds=`; F3 **L5** `GET /alerts/open?houseIds=` (paper Table 38) | The paper's algorithm needs a batch read; Table 12 lists only per-house calls |
+| Batch reads | Algorithm 2 calls `F2.states(ids)`, `F3.openAlerts(ids)` | F2 `GET /devices/state?houseIds=` (real F2 and the stub); F3 **L5** `GET /alerts/open?houseIds=` (paper Table 38) | The paper's algorithm needs a batch read; Table 12 lists only per-house calls |
 | Alert / device APIs in the browser | Pages use "F3 alert APIs", "F2 device APIs" (Table 26) | Passed through F1 at `/api/v1/alerts…`, `/api/v1/houses/{id}/devices…`, `/api/v1/devices/{id}…` with the access checks | Browser never calls a neighbor directly (Fig. 5 layering) |
 | Contacts / subscriptions in F4 | Owned by data management | F4 stub `/houses/{id}/contacts`, `/houses/{id}/subscriptions` | Table 12 does not list them; they are F4 data |
 | Room setup after Add home | Table 16 "room setup" | New homes get a default 5-room layout the device team can move | A floor map needs rooms |
 | Gray pin shape | Not specified | Hollow circle | Color never alone |
-| Simulator endpoints | — | `POST /f3/sim/alerts`, `POST /f2/sim/devices/{id}/state` on the stubs only | Live demo |
+| Simulator endpoints | — | Real F2: `POST /api/v1/sim/devices/{id}/state` (stops or resumes the device's heartbeats in the MQTT simulator). Stubs (`make dev`): `POST /f3/sim/alerts`, `POST /f2/sim/devices/{id}/state` | Live demo |
 | Password reset e-mail | Shared notification service | Link written to the log and `GET /api/v1/dev/outbox` | No mail service in this component |
 | Remote-party alert link | Role "Alert link" (Table 13), page "Alert detail" | **Addition, not in the paper.** `POST /api/v1/alerts/{id}/link` (owner/staff who see it) returns a signed JWT link valid 24 h; `GET /api/v1/alert-link/{token}` returns a read-only summary of that one alert (no house id, no address, no actions; 410 expired, 404 invalid). Code: `safenest-f1/backend/app/routers/alert_link.py`, `safenest-f1/frontend/src/pages/AlertLink.tsx`, "Share read-only link" on Alert detail. Test: `contract::TestAlertLink` | The paper defines the role but no endpoint; the paper also lets the link acknowledge, the user asked for read-only |
 
@@ -76,6 +76,40 @@ Tests: `B:contract/test_f3_integration.py` (F1 side), `safenest-f3/tests/test_pl
 | Care-center link | F3 L2 "link" role (Table 13: may acknowledge) | F3's escalation link now points at F1's page (`LINK_URL_TEMPLATE` → `/a/f3:{alertId}:{token}`); F1 reads the alert with F3's own link token and offers **Acknowledge** (`POST /api/v1/alert-link/{token}/acknowledge`). Family links made by F1 stay read-only | One link page for the remote party |
 | F3 scenario devices | — | In platform mode F3's scenarios use the microphone of the same room of H-1042 (`_sim_device`), since the demo devices D-210/211/212 do not exist | The shared seed has other device ids |
 
+## Device manager (F2, `safenest-f2/`)
+
+Written by Nikhil from the paper (section III) because Charan's own implementation was not available; committed as
+Nikhil. The dashboard calls it at `F2_URL=http://f2:8002/api/v1` with a 120 s JWT (`aud f2`). Records go through F4
+(new: `migrations/003_devices.sql`, `routers/devices.py`). Tests: `safenest-f2/tests/` (25: `test_core.py` rules,
+`test_api.py` roles and status codes); live check: register → online over MQTT in ~1 s, Wi-Fi test, room profile
+Pending → Applied in ~1 s, delete with reason (400 without), `make offline` → home yellow and F3 told.
+
+| Function | Code (`safenest-f2/app/`) | Endpoint / topic | Test (`tests/`) |
+|---|---|---|---|
+| F2.1 Register | `core.register`; F4 `POST /devices` | V1 `POST /houses/{id}/devices`; `/provision` | `test_register_gives_own_credentials_and_topic`, `test_roles_follow_table_28` |
+| F2.2 Update | `core.update`; F4 `PATCH /devices/{id}` | V4 `PUT /devices/{id}` | `test_status_codes` |
+| F2.3 Delete | `core.close` (revokes the broker login) | V5 `DELETE /devices/{id}?reason=` | `test_close_revokes_credentials_and_needs_a_reason` |
+| F2.4 List and state | `core.house`, `main.out` | V2, V3, V12; batch `GET /devices/state?houseIds=` | `test_owner_sees_only_own_home` |
+| F2.5 Configuration | `core.set_config`, `ack`, `rollback`; F4 `/devices/{id}/configs` | V6, V7, V8; `/cmd` + `/ack` | `test_config_is_pending_until_ack_then_applied`, `test_offline_device_gets_its_pending_config_when_back`, `test_invalid_config_is_refused` |
+| F2.6 Commands | `core.command`, `sweep` (30 s resend, 10 min expiry); F4 `/command-log` | V9, V10 | `test_commands_refused_offline_and_expire_after_ten_minutes`, `test_command_without_answer_is_sent_once_more_after_30_s`, `test_ack_from_another_device_is_ignored` |
+| F2.7 Wi-Fi test | `core.wifi_test` | V11 (408, 409) | `test_wifi_test_answer_and_timeout`, `test_offline_device_wifi_test_is_409` |
+| F2.8 Heartbeats, offline | `core.heartbeat`, `sweep`, `mark_offline`, `flush` | `/telemetry`; Redis `device.state`, `evt:device:missed`; F3 `/devices/{id}/missed` | `test_offline_after_three_missed_heartbeats`, `test_no_mass_offline_until_f2_can_hear_the_gateways`, `test_f3_gets_offline_since_and_reminders_while_offline`, `test_heartbeat_keeps_online_and_weak_signal_is_degraded` |
+| F2.9 Credentials | `core.rotate` (Mosquitto dynamic security) | V13 | `test_rotate_sets_a_new_key` |
+| F2.10 Edge gateway | `core.provision_gateways`, `gateway_status` | V14; `sn/{houseId}/gateway/status` | `test_gateways_get_one_login_and_rule_per_house`, `test_gateway_logins_go_in_small_batches` |
+| F2.11 Firmware target | `core.update` → `update` command | V4 `targetFirmware` | live |
+| F2.12 Simulator | `sim.py` (one MQTT gateway per home) | MQTT | live (`make offline`, end-to-end checks) |
+| Telemetry | `core.flush`; F4 `POST /telemetry` (MongoDB, 14-day TTL) | V12 series | `test_telemetry_is_sampled_and_flushed`, `test_heartbeats_alone_are_written_to_f4_rarely` |
+
+| Item | Paper | Implementation | Why |
+|---|---|---|---|
+| Broker | EMQX cluster, TLS on 8883 | Mosquitto 2 with the dynamic-security plugin; plain MQTT inside the Docker network, never published | One small instance; same topics, logins and topic rules |
+| Telemetry storage | Heartbeats every 30 s | Every heartbeat updates the live state; MongoDB keeps one sample per device every 5 min; `lastSeen` is written to F4 every 5 min, state changes within 15 s | 1,770 devices on a t4g.small |
+| Offline after a restart | — | Nothing is judged offline until 3 periods after F2 hears the gateways again | A restart is not a mass outage |
+| F3 `device.missed` | eventId, lastSeen, offlineSince | Sent with `offlineSince`, repeated every minute while offline, so F3's own 10-minute rule decides | F3 otherwise fast-forwards (demo mode) |
+| F2.10 gating, F2.11 waves | Edge audio/frame gating; staged rollout | Gateway status and logins only; firmware is one `update` command | Devices are simulated |
+| Not built | `Idempotency-Key` (V1); 409 old version (V4, V7); 409 stream running (V5) | — | Time |
+| Dashboard side | Table 12 F2 calls | `F2Gateway` sends `aud f2` tokens and the delete reason (`gateways/neighbors.py`); `scripts/simulate.py` uses F2 when `F2_URL` is set | — |
+
 ## Integration with the real data service (F4, `safenest-f4/`)
 
 The dashboard calls the real F4 (`F4_URL=http://f4:8004/api/v1`). Krishna's service had P2/P3 (read, create), P7, P10, P16 (read), P17–P19 and P24; the endpoints the dashboard also needs were added to it (committed as Nikhil, user decision). F1's F4 stub is used only by `make dev` and the F1 tests.
@@ -93,6 +127,7 @@ Tests: `safenest-f4/service/tests/test_platform_api.py` (10, live databases), `B
 | Billing usage | P23 plan, usage, amount, invoices | Usage counts the house's events of the month in `sensor_events` | F4 has no clip store yet |
 | Shared seed | — | `make seed` applies `002_platform.sql`, then `python -m app.platform_seed` loads the dashboard's users (bcrypt hashes), houses, rooms, contacts, subscriptions and device-team assignments into PostgreSQL and the alert history into `sensor_events` | One set of homes for F1, F3, F4 |
 | Audit entries | F4.8: every write | F4 now audits its own writes, and F1 still posts its user-level actions (P16), so some actions appear twice (F1's "house.close" and F4's) | Both components follow their papers |
+| Device data for F2 | Section III stores devices, configuration versions, the command log and telemetry through data management | `migrations/003_devices.sql` (devices columns, `device_configs`, `device_commands`, RLS), `routers/devices.py` (devices, batch state, configs, command log, telemetry in MongoDB `device_telemetry` with a 14-day TTL); `platform_seed.py` loads the 1,770 seeded devices | F2 keeps no database of its own |
 | Not changed | P5, P6, P11, P13, P15, P20–P22, P25 | Not added | Not used by the dashboard; they belong to F2/F3 integration |
 
 ## Screens of the alert monitor and data service in the one GUI
