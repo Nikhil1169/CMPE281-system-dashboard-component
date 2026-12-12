@@ -6,6 +6,8 @@ This repo holds the components of *SafeNest Detailed Component Design* (shared w
 this repo) as **one platform with one GUI**. Each component keeps its paper names for functions, APIs, JSON
 shapes, classes and decision tables.
 
+**Demo video (6 min, narrated):** [SafeNest running on AWS EC2, every scenario with its real alert sound, and the AWS console](https://github.com/Nikhil1169/CMPE281-system-dashboard-component/releases/tag/demo-video) (attached to a GitHub release, so the repo itself stays free of videos).
+
 | | Component | Owner | Folder | State here |
 |---|---|---|---|---|
 | F1 | System Dashboard: the GUI for every role, login, maps, alerts, reports, live updates | Nikhil Raj Singh | [`safenest-f1/`](safenest-f1/) | real |
