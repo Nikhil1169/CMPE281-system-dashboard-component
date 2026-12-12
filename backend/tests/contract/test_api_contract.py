@@ -365,10 +365,21 @@ class TestPassThrough:
     def test_alert_detail_and_signed_clip(self, client, owner):
         a = client.get(f"{API}/alerts", headers=owner, params={"size": 1}).json()["items"][0]
         d = client.get(f"{API}/alerts/{a['alertId']}", headers=owner).json()
-        assert d["clipUrl"].startswith("/api/v1/media/clip.wav?exp=") and d["room"] and d["timeline"]
+        from stubs.f3_alerts import SOUNDS
+        assert d["clipUrl"].startswith(f"/api/v1/media/{d['type']}.mp3?exp=") and d["room"] and d["timeline"]
+        assert d["clipLabel"] == SOUNDS[d["type"]]["label"] and "Wikimedia Commons" in d["clipCredit"]
         clip = client.get(d["clipUrl"])
-        assert clip.status_code == 200 and clip.content[:4] == b"RIFF"
+        assert clip.status_code == 200 and clip.headers["content-type"] == "audio/mpeg"
+        assert clip.content[:3] == b"ID3" or clip.content[0] == 0xFF          # MP3 header
         assert client.get(d["clipUrl"].replace("sig=", "sig=x")).status_code == 403
+
+    def test_every_alert_type_has_its_own_labelled_recording(self):
+        from stubs.f3_alerts import ALERT_TYPES, SOUNDS, SOUNDS_DIR
+        assert set(SOUNDS) == set(ALERT_TYPES)
+        assert len({s["file"] for s in SOUNDS.values()}) == len(SOUNDS)      # no shared clips
+        for t, s in SOUNDS.items():
+            assert s["file"] == f"{t}.mp3" and (SOUNDS_DIR / s["file"]).stat().st_size > 5000
+            assert s["label"] and s["sources"] and all(x["license"] and x["url"] for x in s["sources"])
 
     def test_system_health_staff_only(self, client, staff, owner):
         b = client.get(f"{API}/system/health", headers=staff).json()
@@ -387,6 +398,7 @@ class TestAlertLink:
         assert r.status_code == 201 and r.json()["url"].startswith("/a/")
         tok = r.json()["token"]
         b = client.get(f"{API}/alert-link/{tok}").json()            # no login needed
+        assert b["clipUrl"].startswith(f"/api/v1/media/{b['type']}.mp3") and b["clipLabel"]
         assert b["alertId"] == a["alertId"] and b["readOnly"] is True
         assert "houseId" not in b and "address" not in b             # nothing beyond that one alert
         assert client.post(f"{API}/alerts/{a['alertId']}/link", headers=owner2).status_code == 404   # cannot see it

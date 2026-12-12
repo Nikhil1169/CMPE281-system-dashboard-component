@@ -37,7 +37,8 @@ export interface Alert {
   alertId: string; houseId: string; roomId: string; room?: string; type: string; severity: Severity; status: AlertStatus;
   time: string; confidence?: number; acknowledgedBy?: string | null; resolvedAt?: string | null;
   allowed?: { acknowledge: boolean; resolve: boolean; false_alarm: boolean; hide: boolean };
-  clipUrl?: string | null; snapshotUrl?: string | null; houseName?: string; address?: string;
+  clipUrl?: string | null; clipLabel?: string | null; clipCredit?: string | null;
+  snapshotUrl?: string | null; houseName?: string; address?: string;
   timeline?: { ts: string; event: string; by: string }[];
 }
 export interface AlertPage { items: Alert[]; page: number; size: number; total: number }

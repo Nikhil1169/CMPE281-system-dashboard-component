@@ -1,0 +1,195 @@
+{
+  "glass_break": {
+    "file": "glass_break.mp3",
+    "label": "Glass breaking",
+    "seconds": 1.8,
+    "sources": [
+      {
+        "title": "Glass breaking (Gravity Sound).wav",
+        "author": "Gravity Sound",
+        "license": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Glass_breaking_(Gravity_Sound).wav"
+      }
+    ]
+  },
+  "smoke_alarm": {
+    "file": "smoke_alarm.mp3",
+    "label": "Smoke alarm beeping",
+    "seconds": 6.0,
+    "sources": [
+      {
+        "title": "Smoke alarm.ogg",
+        "author": "cori",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Smoke_alarm.ogg"
+      }
+    ]
+  },
+  "scream": {
+    "file": "scream.mp3",
+    "label": "A man screaming",
+    "seconds": 3.2,
+    "sources": [
+      {
+        "title": "VOXScrm Man eaten by alligator; screams (Wilhelm CS USC).wav",
+        "author": "Sheb Wooley",
+        "license": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:VOXScrm_Man_eaten_by_alligator;_screams_(Wilhelm_CS_USC).wav"
+      }
+    ]
+  },
+  "door_forced": {
+    "file": "door_forced.mp3",
+    "label": "Banging and a kick on a door, then the door slamming",
+    "seconds": 5.1,
+    "sources": [
+      {
+        "title": "LL-Q1860 (eng)-Knites-Door metal banging.wav",
+        "author": "Speaker: Knites, Recorder: Knites",
+        "license": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Knites-Door_metal_banging.wav"
+      },
+      {
+        "title": "Door jam - high long pitch with a kick.flac",
+        "author": "Subhashish Panigrahi",
+        "license": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Door_jam_-_high_long_pitch_with_a_kick.flac"
+      },
+      {
+        "title": "Slam closet door (Gravity Sound).wav",
+        "author": "Gravity Sound",
+        "license": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Slam_closet_door_(Gravity_Sound).wav"
+      }
+    ]
+  },
+  "window_open": {
+    "file": "window_open.mp3",
+    "label": "A window being opened",
+    "seconds": 3.8,
+    "sources": [
+      {
+        "title": "Flapping window opening.ogg",
+        "author": "ezwa",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Flapping_window_opening.ogg"
+      }
+    ]
+  },
+  "unknown_voice": {
+    "file": "unknown_voice.mp3",
+    "label": "A man and a woman talking (voices the home does not know)",
+    "seconds": 19.7,
+    "sources": [
+      {
+        "title": "En-us-Frank and Alice dialogue.ogg",
+        "author": "DroEsperanto and Merpin",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:En-us-Frank_and_Alice_dialogue.ogg"
+      }
+    ]
+  },
+  "water_leak": {
+    "file": "water_leak.mp3",
+    "label": "Water dripping from a tap into a bowl",
+    "seconds": 7.0,
+    "sources": [
+      {
+        "title": "Water drops dripping.ogg",
+        "author": "ZooFari",
+        "license": "CC BY-SA 3.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Water_drops_dripping.ogg"
+      }
+    ]
+  },
+  "no_motion": {
+    "file": "no_motion.mp3",
+    "label": "Silent room, only a clock ticking",
+    "seconds": 6.0,
+    "sources": [
+      {
+        "title": "Clock ticking.ogg",
+        "author": "natalie",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg"
+      }
+    ]
+  },
+  "stove_on": {
+    "file": "stove_on.mp3",
+    "label": "Food frying in hot oil",
+    "seconds": 8.0,
+    "sources": [
+      {
+        "title": "Frying fries going in and out of oil.ogg",
+        "author": "ezwa",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg"
+      }
+    ]
+  },
+  "cough": {
+    "file": "cough.mp3",
+    "label": "A person coughing, four times",
+    "seconds": 4.2,
+    "sources": [
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S1.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S1.ogg"
+      },
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S3.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S3.ogg"
+      },
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S5.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S5.ogg"
+      }
+    ]
+  },
+  "door": {
+    "file": "door.mp3",
+    "label": "An old door closing",
+    "seconds": 5.5,
+    "sources": [
+      {
+        "title": "Closing an old door.ogg",
+        "author": "ezwa",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Closing_an_old_door.ogg"
+      }
+    ]
+  },
+  "tv_loud": {
+    "file": "tv_loud.mp3",
+    "label": "TV speech playing loudly: \"The TV program shows puppies on a small field…\"",
+    "seconds": 5.8,
+    "sources": [
+      {
+        "title": "The TV program shows puppies on a small field.ogg",
+        "author": "VOA Learning English",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:The_TV_program_shows_puppies_on_a_small_field.ogg"
+      }
+    ]
+  },
+  "fall": {
+    "file": "fall.mp3",
+    "label": "A dull, heavy thud on the floor",
+    "seconds": 1.8,
+    "sources": [
+      {
+        "title": "Dull thud.ogg",
+        "author": "gregoryweir",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Dull_thud.ogg"
+      }
+    ]
+  }
+}
