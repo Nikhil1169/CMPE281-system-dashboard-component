@@ -283,9 +283,25 @@ def test_clip_token_signed_and_expiring(client, staff):
     alert_id = client.post("/sim/scenario?name=glass", headers=staff).json()["alertId"]
     a = client.get(f"/alerts/{alert_id}", headers=staff).json()
     r = client.get(f"/alerts/{alert_id}/clip?token={a['clipToken']}")
-    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"           # the real recording
+    assert a["clipLabel"] == "Glass breaking" and "Wikimedia Commons" in a["clipCredit"]
     assert client.get(f"/alerts/{alert_id}/clip?token=1.bad").status_code == 401
     assert not verify_clip_token(alert_id, clip_token(alert_id, exp=1))
+
+
+def test_every_recorded_label_has_its_own_labelled_credited_clip():
+    from app.pipeline import CLIP_BY_LABEL
+    from app.sounds import SOUNDS, SOUNDS_DIR, SYNTHETIC, clip_info
+
+    assert set(SOUNDS) == {"glass_break", "fall", "cough", "scream", "door_open", "unknown_voice", "long_silence"}
+    files = [s["file"] for s in SOUNDS.values()]
+    assert len(set(files)) == len(files)                                          # no two labels share a clip
+    for label, s in SOUNDS.items():
+        assert CLIP_BY_LABEL[label] == s["file"] and (SOUNDS_DIR / s["file"]).stat().st_size > 10_000
+        info = clip_info(s["file"])
+        assert info["clipLabel"] == s["label"] and info["clipCredit"].startswith("Recording: ")
+    assert clip_info("help.wav") == {"clipLabel": SYNTHETIC, "clipCredit": None}    # no recording: says so
+    assert clip_info(None) == {"clipLabel": None, "clipCredit": None}
 
 
 def test_event_updates_today_activity_profile(client, staff):

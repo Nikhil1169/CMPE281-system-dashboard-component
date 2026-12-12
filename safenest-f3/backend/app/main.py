@@ -44,6 +44,7 @@ from app.schemas import (
     RulesBody,
 )
 from app.seed import seed
+from app.sounds import SOUNDS_DIR
 from app.ws import hub
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -424,6 +425,8 @@ def get_clip(alert_id: str, token: str = Query(...), db: Session = Depends(get_d
         raise AppError("not_found", "Alert not found", 404)
     if not verify_clip_token(alert_id, token):
         raise AppError("unauthorized", "Invalid or expired clip token", 401)
+    if a.clip_name and a.clip_name.endswith(".mp3") and (SOUNDS_DIR / a.clip_name).exists():
+        return FileResponse(SOUNDS_DIR / a.clip_name, media_type="audio/mpeg")       # a real recording
     path = CLIPS / (a.clip_name or "default.wav")
     if not path.exists():
         path = CLIPS / "default.wav"

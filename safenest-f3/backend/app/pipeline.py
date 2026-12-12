@@ -26,11 +26,13 @@ from app.config import settings
 from app.errors import AppError
 from app.models import ActivityProfile, AiModel, Alert, AlertRule, Device, Event, House, Notification, Room
 from app.notify import all_failed, ordered_contacts, plan_and_notify
+from app.sounds import SOUNDS, clip_info
 from app.rules import OPEN_STATUSES, Rule, decide_severity, should_merge, to_local
 from app.ws import hub
 
 log = logging.getLogger("safenest.pipeline")
 
+# A real recording where simulator/sounds has one (app/sounds.py), otherwise the synthetic tone.
 CLIP_BY_LABEL = {
     "glass_break": "glass.wav",
     "fall": "fall.wav",
@@ -38,7 +40,7 @@ CLIP_BY_LABEL = {
     "scream": "scream.wav",
     "door_open": "door.wav",
     "call_for_help": "help.wav",
-}
+} | {label: s["file"] for label, s in SOUNDS.items()}
 
 # Severities that page a person and therefore start an escalation timer.
 ESCALATING_SEVERITIES = {"emergency", "security"}
@@ -481,4 +483,5 @@ def alert_dict(db: Session, a: Alert) -> dict:
         "escalateRemainingSec": remaining,
         "nextContact": next_contact,
         "clipToken": clip_token(a.alert_id) if a.clip_name else None,
+        **clip_info(a.clip_name),
     }

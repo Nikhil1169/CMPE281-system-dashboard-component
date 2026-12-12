@@ -1,0 +1,105 @@
+{
+  "glass_break": {
+    "file": "glass_break.mp3",
+    "label": "Glass breaking",
+    "seconds": 1.8,
+    "sources": [
+      {
+        "title": "Glass breaking (Gravity Sound).wav",
+        "author": "Gravity Sound",
+        "license": "CC BY 4.0",
+        "url": "https://commons.wikimedia.org/wiki/File:Glass_breaking_(Gravity_Sound).wav"
+      }
+    ]
+  },
+  "fall": {
+    "file": "fall.mp3",
+    "label": "A dull, heavy thud on the floor",
+    "seconds": 1.8,
+    "sources": [
+      {
+        "title": "Dull thud.ogg",
+        "author": "gregoryweir",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Dull_thud.ogg"
+      }
+    ]
+  },
+  "cough": {
+    "file": "cough.mp3",
+    "label": "A person coughing, four times",
+    "seconds": 4.2,
+    "sources": [
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S1.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S1.ogg"
+      },
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S3.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S3.ogg"
+      },
+      {
+        "title": "The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S5.ogg",
+        "author": "Smith J, Ashurst H, Jack S, Woodcock A, Earis J",
+        "license": "CC BY 2.0",
+        "url": "https://commons.wikimedia.org/wiki/File:The-description-of-cough-sounds-by-healthcare-professionals-1745-9974-2-1-S5.ogg"
+      }
+    ]
+  },
+  "scream": {
+    "file": "scream.mp3",
+    "label": "A man screaming",
+    "seconds": 3.2,
+    "sources": [
+      {
+        "title": "VOXScrm Man eaten by alligator; screams (Wilhelm CS USC).wav",
+        "author": "Sheb Wooley",
+        "license": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/File:VOXScrm_Man_eaten_by_alligator;_screams_(Wilhelm_CS_USC).wav"
+      }
+    ]
+  },
+  "door_open": {
+    "file": "door.mp3",
+    "label": "An old door closing",
+    "seconds": 5.5,
+    "sources": [
+      {
+        "title": "Closing an old door.ogg",
+        "author": "ezwa",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Closing_an_old_door.ogg"
+      }
+    ]
+  },
+  "unknown_voice": {
+    "file": "unknown_voice.mp3",
+    "label": "A man and a woman talking (voices the home does not know)",
+    "seconds": 19.7,
+    "sources": [
+      {
+        "title": "En-us-Frank and Alice dialogue.ogg",
+        "author": "DroEsperanto and Merpin",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:En-us-Frank_and_Alice_dialogue.ogg"
+      }
+    ]
+  },
+  "long_silence": {
+    "file": "no_motion.mp3",
+    "label": "Silent room, only a clock ticking",
+    "seconds": 6.0,
+    "sources": [
+      {
+        "title": "Clock ticking.ogg",
+        "author": "natalie",
+        "license": "Public domain",
+        "url": "https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg"
+      }
+    ]
+  }
+}
