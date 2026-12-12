@@ -14,7 +14,7 @@ import { SeverityBadge } from "@/components/status/StatusShape";
 import { Button, Card, Empty, Skeleton } from "@/components/ui";
 import { ALERT_STATUS_WORD, fmtTime, labelOf, timeAgo } from "@/lib/status";
 
-interface LinkAlert { alertId: string; type: string; severity: Severity; status: string; time: string; room: string; houseName: string; city: string; clipUrl: string | null; callFirst: { name: string; phone: string } | null; expiresAt: number | null; readOnly: boolean; source: "family" | "care-center"; canAcknowledge: boolean }
+interface LinkAlert { alertId: string; type: string; severity: Severity; status: string; time: string; room: string; houseName: string; city: string; clipUrl: string | null; clipLabel?: string | null; clipCredit?: string | null; callFirst: { name: string; phone: string } | null; expiresAt: number | null; readOnly: boolean; source: "family" | "care-center"; canAcknowledge: boolean }
 
 export default function AlertLinkPage() {
   const { token } = useParams();
@@ -43,7 +43,11 @@ export default function AlertLinkPage() {
               <h1 className="mt-3 text-[28px] font-semibold tracking-tight text-ink">{labelOf(a.type)}</h1>
               <p className="mt-1 text-[17px] text-body">{a.houseName}, {a.city} · {a.room}</p>
               <p className="text-muted">{fmtTime(a.time)} ({timeAgo(a.time)}) · {ALERT_STATUS_WORD[a.status] ?? a.status}</p>
-              {a.clipUrl && <audio controls src={a.clipUrl} className="mt-5 w-full" preload="none" />}
+              {a.clipUrl && <div className="mt-5">
+                {a.clipLabel && <p className="mb-2 text-sm font-medium text-ink">{a.clipLabel}</p>}
+                <audio controls src={a.clipUrl} className="w-full" preload="none" aria-label={a.clipLabel ?? "Audio clip"} />
+                {a.clipCredit && <p className="mt-1 text-xs text-muted">{a.clipCredit}</p>}
+              </div>}
               {a.source === "care-center" && <p className="mt-4 rounded-lg bg-surface-2 px-4 py-3 text-[15px] text-body">Nobody in the family acknowledged this alert, so it was escalated to the care center.</p>}
               {a.canAcknowledge && (
                 <Button size="lg" className="mt-6 w-full" onClick={acknowledge} disabled={busy}><Check size={18} />{busy ? "Acknowledging…" : "Acknowledge"}</Button>

@@ -57,6 +57,7 @@ async def _summary(a: dict) -> dict:
     return {"alertId": a["alertId"], "type": a["type"], "severity": a["severity"], "status": a["status"], "time": a["time"],
             "room": rooms.get(a["roomId"], a.get("roomName") or "a room"), "houseName": house["name"],
             "city": house["city"], "clipUrl": a.get("clipUrl"),
+            "clipLabel": a.get("clipLabel"), "clipCredit": a.get("clipCredit"),
             "callFirst": {"name": emergency["name"], "phone": emergency["phone"]} if emergency else None}
 
 
