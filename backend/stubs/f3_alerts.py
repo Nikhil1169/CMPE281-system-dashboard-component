@@ -4,11 +4,16 @@ Endpoints from paper Table 12 (F3 rows). alert.created / alert.updated go on evt
 Extra, clearly marked:
   POST /sim/alerts      simulator only: raise a new alert as if the AI had detected it
   GET  /media/{name}    stands in for S3 signed clip/snapshot links (valid 300 s)
+
+Each alert type has its own real recording in stubs/sounds/ (see CREDITS.md there); the alert carries
+the clip's exact label so the screen says what the listener will hear.
 """
 import hashlib
 import hmac
+import json
 import math
 import os
+import pathlib
 import random
 import struct
 import time
@@ -32,6 +37,20 @@ ALERT_TYPES = {  # type -> severity (the AI of F3 decides this; the stub uses a 
     "water_leak": "safety", "no_motion": "safety", "stove_on": "safety",
     "cough": "info", "door": "info", "tv_loud": "info",
 }
+
+SOUNDS_DIR = pathlib.Path(__file__).parent / "sounds"
+# type -> {"file", "label", "sources": [{"title", "author", "license", "url"}]}
+SOUNDS: dict[str, dict] = json.loads((SOUNDS_DIR / "sounds.json").read_text())
+
+
+def clip_for(atype: str) -> dict:
+    """Signed link, exact label and credit line for the recording that matches this alert type."""
+    s = SOUNDS.get(atype)
+    if not s:  # unknown type: fall back to the synthetic tone, labelled as such
+        return {"clipUrl": sign("clip.wav"), "clipLabel": "Synthetic test tone (no recording for this alert type)",
+                "clipCredit": None}
+    credit = "; ".join(f"{x['title']} by {x['author']} ({x['license']})" for x in s["sources"])
+    return {"clipUrl": sign(s["file"]), "clipLabel": s["label"], "clipCredit": f"Recording: {credit}, via Wikimedia Commons"}
 
 
 def _ensure_media():
@@ -64,8 +83,12 @@ def media(name: str, exp: int, sig: str):
     good = hmac.new(SECRET, f"{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
     if not hmac.compare_digest(good, sig) or exp < time.time():
         raise HTTPException(403, "Link expired or invalid")
+    name = os.path.basename(name)
+    path = SOUNDS_DIR / name
+    if name.endswith(".mp3") and path.exists():
+        return FileResponse(path, media_type="audio/mpeg")
     _ensure_media()
-    path = os.path.join(MEDIA_DIR, os.path.basename(name))
+    path = os.path.join(MEDIA_DIR, name)
     if not os.path.exists(path):
         not_found("file")
     return FileResponse(path)
@@ -109,7 +132,7 @@ def get_alert(alert_id: str):
     if not r:
         not_found("alert")
     a = alert_api(r)
-    a["clipUrl"] = sign("clip.wav")
+    a.update(clip_for(r.type))
     a["snapshotUrl"] = sign("snapshot.svg") if r.type in ("door_forced", "unknown_voice", "fall") else None
     a["timeline"] = [{"ts": r.time, "event": "detected", "by": "ai"}]
     if r.status != "new":

@@ -53,5 +53,6 @@ async def read_link(token: str):
     return {"alertId": a["alertId"], "type": a["type"], "severity": a["severity"], "status": a["status"], "time": a["time"],
             "room": rooms.get(a["roomId"], "a room"), "houseName": house["name"], "city": house["city"],
             "clipUrl": f"/api/v1/media{a['clipUrl'][len('/media'):]}" if a.get("clipUrl") else None,
+            "clipLabel": a.get("clipLabel"), "clipCredit": a.get("clipCredit"),
             "callFirst": {"name": emergency["name"], "phone": emergency["phone"]} if emergency else None,
             "expiresAt": p["exp"], "readOnly": True}

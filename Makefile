@@ -1,5 +1,5 @@
 # SafeNest System Dashboard (F1): one-command targets.
-.PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e alert offline scenario simulate logs screenshots
+.PHONY: help install demo up down seed dev dev-backend dev-frontend test test-backend test-frontend test-e2e alert offline scenario simulate logs screenshots sounds
 
 STUBS_URL ?= http://localhost:9000
 help:
@@ -11,6 +11,10 @@ help:
 	@echo "make alert      one emergency alert   make offline   one device goes offline (15 min ago)"
 	@echo "make simulate   random alerts and device changes, ~6 per minute"
 	@echo "make record     record the live-alert moment to screenshots/video/live-alert.webm"
+	@echo "make sounds     listen to every alert sound clip with its label (TYPES=\"fall cough\" for some)"
+
+sounds:
+	@python3 scripts/play_sounds.py $(TYPES)
 
 install:
 	cd backend && uv sync

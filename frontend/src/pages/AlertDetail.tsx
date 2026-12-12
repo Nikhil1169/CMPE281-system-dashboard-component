@@ -42,8 +42,11 @@ export default function AlertDetailPage() {
               <div><dt className="text-sm text-muted">Room</dt><dd className="font-medium text-ink">{a.room}</dd></div>
               <div><dt className="text-sm text-muted">Address</dt><dd className="font-medium text-ink">{a.address}</dd></div>
             </dl>
-            {a.clipUrl && <div><p className="mb-2 text-sm font-medium text-ink">Audio clip</p><audio controls src={a.clipUrl} className="w-full" preload="none">Your browser cannot play this clip.</audio>
-              <p className="mt-1 text-xs text-muted">The link is valid for 5 minutes. Reload the page for a new one.</p></div>}
+            {a.clipUrl && <div><p className="text-sm text-muted">Audio clip</p>
+              {a.clipLabel && <p className="mb-2 font-medium text-ink" data-testid="clip-label">{a.clipLabel}</p>}
+              <audio controls src={a.clipUrl} className="w-full" preload="none" aria-label={a.clipLabel ?? "Audio clip"}>Your browser cannot play this clip.</audio>
+              <p className="mt-1 text-xs text-muted">The link is valid for 5 minutes. Reload the page for a new one.</p>
+              {a.clipCredit && <p className="mt-1 text-xs text-muted">{a.clipCredit}</p>}</div>}
             {a.snapshotUrl && <div><p className="mb-2 text-sm font-medium text-ink">Snapshot</p><img src={a.snapshotUrl} alt={`Camera snapshot for ${labelOf(a.type)} in ${a.room}`} className="w-full rounded-lg border border-hairline" /></div>}
             <div className="flex flex-wrap gap-2 pt-2">
               {a.allowed?.acknowledge && <Button size="lg" onClick={() => act("acknowledge")}><Check size={18} />Acknowledge</Button>}
